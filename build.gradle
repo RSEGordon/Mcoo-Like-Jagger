@@ -1,7 +1,7 @@
 plugins { id 'java' }
 
 group = 'dev.mcoo'
-version = '2.4.1+26.2'
+version = '2.5.0+26.2'
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
@@ -10,9 +10,13 @@ java {
 // 26.2 ships named classes. Use local copies of the official client, libraries,
 // Fabric API modules and the separate public API. No host implementation on this classpath.
 def deps = file('.sandbox/deps')
-def api = files(new File(deps, 'flymetothemcoo-api-26.69.135+26.2.jar'))
+def api = files(new File(deps, 'flymetothemcoo-api-26.67.133+26.2.jar'))
+// The PR build has incompatible signatures. Compile its optional bridge separately.
+sourceSets { preview }
 def mc = fileTree('.sandbox/lib') { include '*.jar' }
 dependencies {
+    previewCompileOnly files(new File(deps, 'flymetothemcoo-api-26.69.135+26.2.jar'))
+    compileOnly sourceSets.preview.output
     compileOnly api
     compileOnly fileTree('.sandbox/pad') { include '*controlify*.jar' }
     compileOnly mc
@@ -22,6 +26,8 @@ dependencies {
     testImplementation api
     testImplementation fileTree('.sandbox/lib') { include 'gson-*.jar', 'slf4j-api-*.jar' }
 }
+jar { from sourceSets.preview.output }
+sourcesJar { from sourceSets.preview.allSource }
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 25

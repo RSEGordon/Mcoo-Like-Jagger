@@ -9,6 +9,44 @@ final class GarageCheck {
     static final String jeep="jurassic_park_jeep:jurassic_park_jeep";
     static String id;
     static double saved;
+    static boolean official(Minecraft mc,int t) throws Exception {
+        var cfg=dev.mcoo.aerobatics.AerobaticsClient.settings();
+        if(t==0) {
+            if(!dev.mcoo.aerobatics.AerobaticsClient.serverEditor()) throw new AssertionError("no official API");
+            cfg.groundEnabled=cfg.linkedEditor=true;
+            cfg.groundGear=-.6;
+            mc.player.connection.sendCommand("flymetothemcoo give @s "+jeep);
+        }
+        if(t==22) HiOreScreenRegistry.open("flymetothemcoo:garage");
+        var screen=mc.gui.screen();
+        if(t==45) screen.getClass().getMethod("showDefinition",String.class,String.class).invoke(screen,jeep,"");
+        if(t==52 || t==110 || t==171) screen.getClass().getMethod("openMaintenance").invoke(screen);
+        if(t==60 || t==118 || t==179) click((OreButton)field(field(screen,"maintenanceModal"),"tuningButton"),.5f);
+        if(t==68 || t==126) {
+            var draft=(dev.mcoo.aerobatics.config.Settings)field(screen,"settings");
+            var host=(HiOreHost)field(screen,"host");
+            var sliders=host.scene().root().children().stream().filter(OreSlider.class::isInstance).toList();
+            if(sliders.size()!=8) throw new AssertionError("expected AWD");
+            if(t==68) {
+                if(draft.groundGear!=0) throw new AssertionError("local override leaked");
+                click(sliders.get(0),.75f); click(sliders.get(4),.72f);
+                saved=draft.groundDrift;
+                if(saved==0 || draft.frontBias<=0) throw new AssertionError("unchanged draft");
+            } else {
+                System.out.println("[LAB] server readback drift="+draft.groundDrift+" front="+draft.frontBias);
+                if(Math.abs(draft.groundDrift-saved)>.001 || draft.frontBias<=0 || cfg.groundGear!=-.6) throw new AssertionError("server state");
+                cfg.linkedEditor=false;
+                screen.onClose();
+            }
+        }
+        if(t==72 || t==188) Probe.shot(mc);
+        if(t==78) {
+            var host=(HiOreHost)field(screen,"host");
+            click(host.scene().root().children().stream().filter(OreButton.class::isInstance).toList().getLast(),.5f);
+        }
+        if(t==190 && field(screen,"tuningModal")==null) throw new AssertionError("missing native modal");
+        return t>=195;
+    }
     static Object field(Object obj,String key) throws Exception {
         var f=obj.getClass().getDeclaredField(key);
         f.setAccessible(true);

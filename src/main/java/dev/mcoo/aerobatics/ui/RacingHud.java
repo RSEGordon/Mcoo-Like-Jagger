@@ -129,6 +129,7 @@ public final class RacingHud {
             chip(gui,left,y+14,"DUR",health,vehicle.lowHealthAlert()?PINK:WHITE);
             int flags=GroundProvider.interventions();
             int enabled=(cfg.roadAbs?1:0)|(cfg.roadTcs?2:0)|(cfg.roadEsc?4:0)|(cfg.counterAssist?8:0);
+            if (!GroundProvider.supportsWheels()) enabled &= ~3;
             int x=-(Integer.bitCount(enabled)-1)*12;
             for(int i=0;i<AIDS.length;i++) {
                 if ((enabled & (1<<i))==0) continue;

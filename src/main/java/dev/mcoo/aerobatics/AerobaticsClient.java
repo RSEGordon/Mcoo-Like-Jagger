@@ -87,9 +87,14 @@ public final class AerobaticsClient implements ClientModInitializer {
         } catch (ClassNotFoundException | NoSuchMethodException ignored) { /* Older flight-only host. */ }
         if (groundAvailable) {
             try {
-                Class.forName("dev.flymetothemcoo.api.GarageTuning");
-                dev.mcoo.aerobatics.ui.GarageEditor.register();
-            } catch (ClassNotFoundException ignored) { /* Older garage. */ }
+                Class.forName("dev.flymetothemcoo.api.GroundTuningAddon");
+                serverEditor=dev.mcoo.aerobatics.ui.GarageEditor.register();
+            } catch (ClassNotFoundException ignored) {
+                try {
+                    Class.forName("dev.flymetothemcoo.api.GarageTuning");
+                    dev.mcoo.aerobatics.ui.AerobaticsScreen.registerPreviewEditor();
+                } catch (ClassNotFoundException legacy) { /* Older garage. */ }
+            }
             var hud=new dev.mcoo.aerobatics.ui.RacingHud();
             ClientTickEvents.END_CLIENT_TICK.register(hud::tick);
             net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
@@ -108,6 +113,8 @@ public final class AerobaticsClient implements ClientModInitializer {
     }
 
     public static Settings settings() { return settings; }
+    private static boolean serverEditor;
+    public static boolean serverEditor() { return serverEditor; }
     public static KeyMapping[] groundBindings() { return road.clone(); }
     public static KeyMapping[] shipBindings() { return ship.clone(); }
     public static boolean groundAvailable() { return groundAvailable; }

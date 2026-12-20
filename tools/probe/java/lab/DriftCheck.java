@@ -108,6 +108,8 @@ final class DriftCheck {
         keys[3].setDown(t>=171 && t<190);
         keys[4].setDown(t>=171 && t<177);
         keys[1].setDown(t>=211 && t<232);
+        if(t==200 && dev.mcoo.aerobatics.AerobaticsClient.serverEditor()
+                && (dev.mcoo.aerobatics.integration.GroundProvider.interventions()&3)!=0) throw new AssertionError("missing wheel data");
         if(t==220) cfg.roadEsc=cfg.counterAssist=false;
         if(t==235) cfg.roadAbs=cfg.roadTcs=false;
         if(t==69 || t==150 || t==190 || t==200 || t==225 || t==240 || t==340) {

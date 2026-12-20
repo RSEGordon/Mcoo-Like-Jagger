@@ -26,6 +26,7 @@ public final class Settings {
     public boolean roadAbs, roadTcs, roadEsc, manualGears;
     public boolean dynamicCamera = true;
     public boolean racingHud = true;
+    public boolean linkedEditor;
     public double frontBias, powerLock, coastLock;
     private java.util.Map<String, RoadSetup> cars = new java.util.HashMap<>();
     private transient String selectedCar;

@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "mcoo_like_jagger",
   "name": "Mcoo Like Jagger",
+  "icon": "assets/mcoo_like_jagger/icon.png",
   "version": "${version}",
   "environment": "client",
   "description": "Independent three-axis flight, heading control, leveling and rotor assistance for Fly Me to the Mcoo.",

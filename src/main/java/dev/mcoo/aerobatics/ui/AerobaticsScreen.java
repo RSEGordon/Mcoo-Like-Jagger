@@ -64,7 +64,13 @@ public final class AerobaticsScreen extends Screen {
     private static final String UI = AerobaticsClient.MOD_ID + ".ui.";
     private static final int LEFT = 24, RIGHT = 304, ROW = 38;
     private static final int CAMERA_TOP = 354;
-    record Selection(String id,String name,double[] min,double[] max,float[] drive) {}
+    record Selection(String id,String name,double[] min,double[] max,float[] drive,
+                     Settings draft, java.util.function.Predicate<Settings> submit) {}
+    public static void registerPreviewEditor() {
+        dev.mcoo.aerobatics.integration.PreviewApi.register(()->AerobaticsClient.settings().groundEnabled,
+                (id,name,min,max,drive)->Minecraft.getInstance().gui.setScreen(new AerobaticsScreen(
+                        new Selection(id,name,min,max,drive,AerobaticsClient.settings().draft(id),null))));
+    }
     private final Selection garage;
     private final Settings settings;
     private final boolean road;
@@ -100,7 +106,7 @@ public final class AerobaticsScreen extends Screen {
     private AerobaticsScreen(int page,int roadPage,Selection selection) {
         super(Component.literal(selection==null ? "Mcoo Like Jagger" : tr("garage_tune")));
         garage=selection;
-        settings=garage==null ? AerobaticsClient.settings() : AerobaticsClient.settings().draft(garage.id());
+        settings=garage==null ? AerobaticsClient.settings() : garage.draft();
         road = page == 1;
         this.roadPage = roadPage;
         carId = garage!=null ? garage.id() : road ? currentCar() : null;
@@ -254,23 +260,30 @@ public final class AerobaticsScreen extends Screen {
             for (int i=0;i<3;i++) {
                 int choice=i, y=161+i*48;
                 button(tr("drive_"+i),LEFT,y,105,()->quickSetup(choice)).setEnabled(AerobaticsClient.groundAvailable());
-                label(tr("drive_desc_"+i),TypeRole.BODY,147,y+5,433);
+                boolean noWheels=AerobaticsClient.groundAvailable() && !dev.mcoo.aerobatics.integration.GroundProvider.supportsWheels();
+                label(tr((noWheels && i<2 ? "drive_basic_":"drive_desc_")+i),TypeRole.BODY,147,y+5,433);
             }
             put(new OreDivider(context,Orientation.HORIZONTAL),LEFT,303,560,2);
             shipSwitch("manual",LEFT,325,settings.manualGears,v->settings.manualGears=v);
             shipSwitch("racing_hud",RIGHT,325,settings.racingHud,v->settings.racingHud=v);
             label(tr("shift_help"),TypeRole.LABEL,LEFT,358,560);
-            label(tr("road_edit"),TypeRole.LABEL,LEFT,387,560);
+            if(AerobaticsClient.serverEditor()) {
+                shipSwitch("linked_editor",LEFT,379,settings.linkedEditor,v->settings.linkedEditor=v);
+                label(tr("editor_help"),TypeRole.LABEL,LEFT,408,560);
+            } else label(tr("road_edit"),TypeRole.LABEL,LEFT,387,560);
             return;
         }
         if (roadPage==1) {
-            roadOption("abs",125,settings.roadAbs,v->settings.roadAbs=v);
-            roadOption("tcs",167,settings.roadTcs,v->settings.roadTcs=v);
+            boolean wheels=AerobaticsClient.groundAvailable() && dev.mcoo.aerobatics.integration.GroundProvider.supportsWheels();
+            if (wheels) {
+                roadOption("abs",125,settings.roadAbs,v->settings.roadAbs=v);
+                roadOption("tcs",167,settings.roadTcs,v->settings.roadTcs=v);
+            } else label(tr("no_wheels"),TypeRole.BODY,LEFT,145,560);
             roadOption("esc",209,settings.roadEsc,v->settings.roadEsc=v);
             roadOption("counter",251,settings.counterAssist,v->settings.counterAssist=v);
             roadOption("follow",293,settings.driftCamera,v->settings.driftCamera=v);
             roadOption("dynamic",335,settings.dynamicCamera,v->settings.dynamicCamera=v);
-            label(tr(AerobaticsClient.groundAvailable() && dev.mcoo.aerobatics.integration.GroundProvider.wheelsAvailable()
+            if (wheels) label(tr(dev.mcoo.aerobatics.integration.GroundProvider.wheelsAvailable()
                     ? "wheels_on":"wheels_wait"),TypeRole.LABEL,LEFT,392,560);
             return;
         }
@@ -299,7 +312,7 @@ public final class AerobaticsScreen extends Screen {
             driveSlider("coast_lock",base[2],settings.coastLock,35,0,100,289,v->settings.coastLock=v);
         }
 
-        boolean tuneSupported = AerobaticsClient.groundAvailable()
+        boolean tuneSupported = garage.submit()!=null || AerobaticsClient.groundAvailable()
                 && dev.mcoo.aerobatics.integration.GroundProvider.supportsTuning();
         label(tr("road_tune"), TypeRole.HEADING, LEFT, 125, 232);
         var tuneSliders = new ArrayList<OreSlider>(5);
@@ -317,7 +330,7 @@ public final class AerobaticsScreen extends Screen {
         java.util.function.Consumer<double[]> display = values -> {
             syncing[0] = true;
             try {
-                boolean stock=java.util.Arrays.stream(values).allMatch(v->v==0);
+                boolean stock=garage.submit()==null && java.util.Arrays.stream(values).allMatch(v->v==0);
                 for (int i = 0; i < values.length; i++) {
                     double v = stock ? 0 : Math.clamp(values[i], minB[i], maxB[i]);
                     setters[i].accept(v);
@@ -366,12 +379,17 @@ public final class AerobaticsScreen extends Screen {
 
         tuneSummary=label("",TypeRole.LABEL,LEFT,371,560);
         display.accept(initial);
-        hint=label(tr("garage_hint"),TypeRole.BODY,LEFT,407,560);
+        hint=label(tr(garage.submit()==null ? "garage_hint":"server_hint"),TypeRole.BODY,LEFT,407,560);
         button(tr("garage_back"),LEFT,463,128,this::onClose);
-        button(tr("garage_save"),436,463,148,this::saveGarage);
+        button(tr(garage.submit()==null ? "garage_save":"server_submit"),436,463,148,this::saveGarage);
     }
 
     private void saveGarage() {
+        if (garage.submit()!=null) {
+            if (garage.submit().test(settings)) onClose();
+            else updateText(hint,tr("submit_failed"));
+            return;
+        }
         try { AerobaticsClient.saveTune(carId,settings); }
         catch (java.io.IOException ex) {
             updateText(hint,Component.translatable("mcoo_like_jagger.state.save_failed").getString());
@@ -388,7 +406,7 @@ public final class AerobaticsScreen extends Screen {
     private void driveSlider(String key,float base,double offset,int range,int low,int high,int y,DoubleConsumer set) {
         double stock=base*100.0, min=Math.max(low,stock-range),max=Math.min(high,stock+range);
         slider(key,Math.clamp(stock+offset*range,min,max),stock,min,max,"%.1f%%",
-                v->set.accept(Math.clamp((v-stock)/range,-1,1)),RIGHT,y,280,resetTuning);
+                v->{ set.accept(Math.clamp((v-stock)/range,-1,1)); refreshTuneSummary(); },RIGHT,y,280,resetTuning);
         label(tr(key+"_help"),TypeRole.LABEL,RIGHT,y+38,280);
     }
 
@@ -399,14 +417,15 @@ public final class AerobaticsScreen extends Screen {
 
     private void refreshTuneSummary() {
         if (tuneSummary == null) return;
-        boolean supported = AerobaticsClient.groundAvailable()
+        boolean supported = garage.submit()!=null || AerobaticsClient.groundAvailable()
                 && dev.mcoo.aerobatics.integration.GroundProvider.supportsTuning();
         if (!supported) {
             updateText(tuneSummary, tr("tune_old"));
             return;
         }
         if (settings.groundGear == 0 && settings.groundDrift == 0 && settings.groundBrake == 0
-                && settings.groundSuspension == 0 && settings.groundSteering == 0) {
+                && settings.groundSuspension == 0 && settings.groundSteering == 0
+                && settings.frontBias==0 && settings.powerLock==0 && settings.coastLock==0) {
             updateText(tuneSummary, tr("tune_stock"));
             return;
         }
@@ -652,8 +671,9 @@ public final class AerobaticsScreen extends Screen {
         if (ship || heli) return;
         if (road) {
             String state=tr(!AerobaticsClient.groundAvailable() ? "road_old" : settings.groundEnabled ? "road_ready" : "road_off");
-            if (settings.groundEnabled) state+="   "+(settings.manualGears?"MT":"AT")+(settings.roadAbs?"  ABS":"")
-                    +(settings.roadTcs?"  TCS":"")+(settings.roadEsc?"  ESC":"")+(settings.counterAssist?"  "+tr("counter"):"");
+            boolean wheels=AerobaticsClient.groundAvailable() && dev.mcoo.aerobatics.integration.GroundProvider.supportsWheels();
+            if (settings.groundEnabled) state+="   "+(settings.manualGears?"MT":"AT")+(wheels && settings.roadAbs?"  ABS":"")
+                    +(wheels && settings.roadTcs?"  TCS":"")+(settings.roadEsc?"  ESC":"")+(settings.counterAssist?"  "+tr("counter"):"");
             updateText(status,state);
             return;
         }

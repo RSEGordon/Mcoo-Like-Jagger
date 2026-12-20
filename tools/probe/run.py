@@ -26,7 +26,7 @@ for profile in sys.argv[1:]:
     shutil.copytree(template/'mods',game/'mods',
                     ignore=shutil.ignore_patterns('fabric-api-*.jar','flymetothemcoo-*.jar'))
     active_fly = os.getenv('LAB_CAMERA_FLY')
-    if profile in ('jet','reheat','legacy_jet'):
+    if profile in ('jet','reheat','legacy_jet','official_tune'):
         active_fly = '9'
     api_version = {'5': '0.160.0', '6': '0.161.0', '7': '0.161.0', '8': '0.161.0', '9': '0.161.0'}.get(active_fly, '0.159.0') if not legacy else '0.159.0'
     api_version = os.getenv('LAB_FABRIC_API', api_version)
@@ -38,6 +38,8 @@ for profile in sys.argv[1:]:
         fly = lab/'deps/flymetothemcoo-26.35.67+26.2.jar'
     elif profile == 'baseline_guest' or os.getenv('LAB_CAMERA_FLY') == '4':
         fly = template/'mods/flymetothemcoo-26.37.69+26.2.aerobatics.2.camera.1-standalone.jar'
+    elif profile=='official_tune' or active_fly == '9' and os.getenv('LAB_OFFICIAL')=='1':
+        fly = lab/'fly-official-40380e0/flymetothemcoo-adapter-262/build/libs/flymetothemcoo-26.67.133+26.2-standalone.jar'
     elif active_fly == '9':
         fly = lab/'fly-tuning/flymetothemcoo-adapter-262/build/libs/flymetothemcoo-26.69.135+26.2-standalone.jar'
         if profile == 'mustang_old':
@@ -60,6 +62,9 @@ for profile in sys.argv[1:]:
         fly = template/'mods/flymetothemcoo-26.37.69+26.2.jar'
     shutil.copyfile(fly,game/'mods'/fly.name)
     shutil.copytree(template/'config',game/'config')
+    if profile=='official_tune':
+        for pack in (root/'dist/official-2.5/packs').glob('*.zip'):
+            shutil.copy(pack,game/'config/flymetothemcoo/packs')
     if profile in ('drivetrain','garage_tune','garage_plain'):
         for pack in (root/'dist/drivetrain/packs').glob('*.zip'):
             shutil.copy(pack,game/'config/flymetothemcoo/packs')
@@ -112,7 +117,7 @@ for profile in sys.argv[1:]:
         assert 'lab/mixin/Hidden.class' in z.namelist() and 'lab/mixin/NoCursor.class' in z.namelist()
         assert json.loads(z.read('lab.mixins.json'))['required']
     if profile not in ('baseline','seat','burnout','jet','reheat','legacy_jet','garage_plain') and not host:
-        addon = os.getenv('LAB_ADDON_VERSION', '2.4.1+26.2')
+        addon = os.getenv('LAB_ADDON_VERSION', '2.5.0+26.2')
         shutil.copyfile(root/'build/libs'/f'mcoo-like-jagger-{addon}.jar',game/'mods/mcoo-like-jagger.jar')
     if profile=='ui' and os.getenv('LAB_RELOAD')=='1':
         prev = sorted((lab/'runs').glob('lifecycle-*/config/mcoo_like_jagger.json'))[-1]

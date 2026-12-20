@@ -85,6 +85,8 @@ public final class Probe implements ClientModInitializer {
                     shot(mc);
                 }
                 if (t > 45) stop(mc);
+            } else if (PROFILE.equals("official_tune")) {
+                if(GarageCheck.official(mc,t)) stop(mc);
             } else if (PROFILE.startsWith("garage_")) {
                 if(GarageCheck.run(mc,t,PROFILE.equals("garage_plain"))) stop(mc);
             } else if (PROFILE.equals("drivetrain")) {

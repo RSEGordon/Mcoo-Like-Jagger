@@ -36,6 +36,8 @@ public final class GroundProvider implements GroundControlProvider {
     private float pullback;
     public static int gear() { return currentGear; }
     private static final boolean WHEELS = hasWheels();
+    private final float[] slipFeedback=new float[2];
+    public static boolean supportsWheels() { return WHEELS; }
     private static final boolean DRIVE = hasDrive();
     private static boolean hasDrive() {
         try { FlyMeApi.class.getMethod("currentDifferential"); return true; }
@@ -48,7 +50,7 @@ public final class GroundProvider implements GroundControlProvider {
     public static boolean wheelsAvailable() {
         var player=Minecraft.getInstance().player;
         return WHEELS && player!=null && player.getVehicle()!=null
-                && FlyMeApi.getGroundWheelTelemetry(player.getVehicle().getId(),1).isPresent();
+                && PreviewApi.available(player.getVehicle().getId());
     }
     private static final boolean HAS_PEDALS = hasPedals();
     private static final boolean HAS_TUNING = hasTuning();
@@ -146,16 +148,14 @@ public final class GroundProvider implements GroundControlProvider {
         float spin=-1, skid=-1;
         if (WHEELS && (settings.roadAbs || settings.roadTcs)) {
             var vehicle=Minecraft.getInstance().player.getVehicle();
-            var frame=vehicle==null ? null : FlyMeApi.getGroundWheelTelemetry(vehicle.getId(),1).orElse(null);
-            if (frame!=null) for (var wheel:frame.wheels()) {
-                if (!wheel.grounded()) continue;
-                if (wheel.driven()) spin=Math.max(spin,Math.max(0,wheel.slipRatio()));
-                skid=Math.max(skid,wheel.locked()?1:Math.max(0,-wheel.slipRatio()));
-            }
+            slipFeedback[0]=slipFeedback[1]=-1;
+            if(vehicle!=null) PreviewApi.readSlip(vehicle.getId(),slipFeedback);
+            spin=slipFeedback[0]; skid=slipFeedback[1];
         }
         var params=FlyMeApi.currentGroundParams().orElse(null);
         float top=params==null ? 0 : params.maxForwardSpeed();
-        if (params!=null && HAS_BOUNDS) {
+        // Official builds send the effective, already tuned limit.
+        if (params!=null && HAS_TUNING && HAS_BOUNDS) {
             var b=params.tuningBounds();
             top=Math.min(80,top*(1+.22f*Math.clamp((float)settings.groundGear,b.gearMin(),b.gearMax())));
         }
@@ -199,10 +199,10 @@ public final class GroundProvider implements GroundControlProvider {
             } else if (camera != null) camera.setThirdPersonYawOffset(offset);
         } else releaseCamera();
         if (HAS_TUNING) {
-            if (DRIVE) sink.setDifferential(new Differential((float)settings.frontBias,
-                    (float)settings.powerLock,(float)settings.coastLock));
-            sink.setTuning(new GroundTuning((float)settings.groundGear, (float)settings.groundDrift,
-                    (float)settings.groundBrake, (float)settings.groundSuspension, (float)settings.groundSteering));
+            if (DRIVE) PreviewApi.differential(sink,(float)settings.frontBias,
+                    (float)settings.powerLock,(float)settings.coastLock);
+            PreviewApi.tune(sink,(float)settings.groundGear, (float)settings.groundDrift,
+                    (float)settings.groundBrake, (float)settings.groundSuspension, (float)settings.groundSteering);
         }
         sink.set(brake ? 0 : throttle, steer, brake, hand);
         return true;
