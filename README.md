@@ -1,6 +1,8 @@
-# Mcoo Like Jagger 2.0 · 特技飞行
+# Mcoo Like Jagger 3.0 · 特技飞行与高级驾驶
 
-Minecraft Java 26.2 的独立 Fabric 客户端附属，Mod ID 为 `mcoo_like_jagger`。默认关闭。接管后，Fly 负责服务器飞行物理和三轴相机，附属只提供归一化输入。协议、载具包与燃料规则由 Fly 决定。
+Minecraft Java 26.2 的 Fabric 客户端附属，支持固定翼、直升机、航天器与地面车辆。Jagger 处理键鼠、手柄、辅助操纵和仪表，FlyMe 负责服务器物理、协议、载具包与燃料规则。
+
+**从 2.x 升级**：用 [3.0 正式版](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.0.0%2B26.2) 的 `mcoo-like-jagger-3.0.0+26.2.jar` 替换客户端 `mods` 中的旧版。无需安装 `-sources.jar`。沿用 `mcoo_like_jagger`、原配置、逐车档案和按键绑定。官方版和旧 PR 版 FlyMe 的调校存储方式仍有区别，见下文。
 
 ## 高级驾驶
 
@@ -34,49 +36,42 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 
 给油入弯可动力起漂，也可短拉手刹起漂。松手刹后保持油门，用反打调整侧滑角。支持弹射的车辆停车后按住手刹和油门可以烧胎。第三人称跟随镜头按侧滑角偏转，按住自由观察键可环顾。手柄动作在 Controlify 中改绑。
 
-## 当前联机基线
-
-对于使用 Fly `26.37.69+26.2.aerobatics.2` 的多人服，客户端可搭配 Aerobatics 1.0.8 与 Fly `26.37.69+26.2.aerobatics.2.camera.1`。这个组合提供固定翼和直升机镜头归零、缓回正、固定翼灵敏度调整和 FA 显示。直升机沿用该服务器的三轴范围。[Fly 客户端兼容版源码](https://github.com/McooServers/Fly-Me-to-the-Mcoo/tree/333a32863703665c61dfa9b32bade563bfa09148)
-
-## 可选的 .38 优化版
-
-直升机的连续俯仰、连续横滚和 Z/C 独立横移需要两端支持 `.38` 的新输入通道。客户端使用 Fly `26.38.71+26.2`，服务端使用 Fly `26.38.70+26.2` 或更新的兼容版。[Fly 特技优化版源码](https://github.com/McooServers/Fly-Me-to-the-Mcoo/tree/e97003b8f14a95845a554aeae3b2a1b38859fd85)
-
 ## 安装与首次使用
 
 | 位置 | 所需文件 |
 | --- | --- |
-| 客户端 | Java 25、Fabric Loader 0.19.3、Fabric API ≥ 0.161.0（MC 26.2 版）、Fly 26.62.124+26.2、HiOre 26.53.62+26.2、mcoo-aerobatics-1.5.7+26.2.jar |
-| 多人服务器 | 同版 Minecraft、Java、Fabric Loader、Fabric API 和支持 API 1.1 独立三轴的 Fly，另装实际载具包 |
+| 客户端 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0（回放使用 0.161.0）、FlyMe ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.0 |
+| 多人服务器 | 安装兼容客户端的 FlyMe、依赖和载具包。Jagger 只装客户端 |
 | 可选手柄 | 客户端加装 Controlify 4.1.0+mc26.2 和它的 YACL 依赖 |
 | 可选仪表 | 客户端加装 FlightAssistant Continued 和它的依赖。具体联调组合见 TESTING.md |
 
-1. 关闭准备安装的客户端实例，将 Fly、HiOre、Fabric API 与构建得到的 Aerobatics JAR 放入该实例的 `mods`。每种模组只保留一份。服务器沿用现有载具包。
-2. 进入世界，按 Fly 的机库键（默认 V），在左上角模组切换器选 **Aerobatics**。也可在原版选项的按键绑定里找到 **Mcoo 特技飞行**，给「打开特技设置」和「切换特技模式」指定快捷键。两者初始均未绑定。
+1. 关闭准备安装的客户端实例，将 Fly、HiOre、Fabric API 与Jagger JAR 放入该实例的 `mods`。每种模组只保留一份。服务器沿用现有载具包。
+2. 进入世界，按 Fly 的机库键（默认 V），在左上角模组切换器选 **Mcoo Like Jagger**。也可在原版选项的按键绑定里找到 **Mcoo Like Jagger**，给「打开特技设置」和「切换特技模式」指定快捷键。两者初始均未绑定。
 3. 开启 **特技飞行模式**。上机并取得驾驶权后自动接管，无需打开 Fly 的实例模拟飞行开关。设置页显示请求和实时状态。打开菜单时暂停飞行输入，镜头继续跟随机身。窗口失焦会释放接管，返回驾驶后根据当前姿态重新定位航向。
 4. **简易特技辅助** 默认开启。关闭后为手动三轴，松键保留已有姿态，仍受风及平台限制。关掉总开关会保留辅助偏好。若没有独立轴通道或同组其他提供方先获得控制，附属让出输入和镜头。
-
-使用原版 Fly 26.37.69 时，既有的三轴操纵仍可用，偏移控件会变灰并提示需要相机接口。
 
 手柄支持可选。测试中，Loader 0.19.3 随附的 MixinExtras 0.5.4 与 YACL 3.9.7 组合曾在进世界时出现类型转换错误，使用 MixinExtras 0.5.5 后通过。已有 0.5.5 或更新版本的实例无需重复添加。手柄和仪表分开验证，详见 [测试记录](TESTING.md)。
 
 FlightAssistant Continued 3.2.0 的水平仪和俯仰梯在特技接管期间使用渲染相机的真实姿态。第一人称和第三人称后视可以看到俯仰梯。第三人称前视沿用 FA 对镜像视角的显示规则。
 
-## 操作
+## 固定翼操作
 
 | 动作 | 默认键鼠 | Controlify 默认映射 |
 | --- | --- | --- |
 | 低头 / 抬头 | 空中鼠标上移 / 下移，或 W / S | 左摇杆上 / 下 |
 | 左滚 / 右滚 | A / D | 左摇杆左 / 右 |
-| 直升机左移 / 右移 | Z / C | 在 Controlify 中改绑，默认未绑定 |
 | 偏航目标 | 鼠标水平相对位移 | 右摇杆左 / 右 |
-| 加油 / 收油，旋翼上升 / 下降 | 空格 / 左 Shift | RT / LT |
+| 加油 / 收油 | 空格 / 左 Shift | RT / LT |
 | 自由观察 | Fly 的自由观察键，默认左 Alt | 在 Controlify 中为 Fly 自由观察改绑，按住时右摇杆恢复观察 |
 | 下机 | 沿用 Fly 的 R，空中 20 tick 内按两次 | 给 Fly 的下机键绑定手柄按键 |
 
-### 水滴航天器 · 1.5.7
+### 直升机
 
-客户端使用 FlyMe 26.62.124 和 Aerobatics 1.5.7。水滴（`aerobatics:droplet`）的载具包放在服务器的 `config/flymetothemcoo/packs`。V → Aerobatics → 航天器。特技驾驶、拉绳转向、自动压坡与横滚回正、拉绳准星均可独立切换，默认开启。关闭拉绳后使用鼠标直控。
+在「直升机」页单独开启特技驾驶。W/S 调总距，A/D 控制脚舵，鼠标控制俯仰和横滚。离地后空格切换悬停，X 调平，左 Shift 精细操纵，按住 Alt 环顾。手柄用 RT/LT 调总距，LB/RB 控制脚舵，左杆操纵姿态，右杆环顾，A 悬停、X 调平、L3 精细操纵。
+
+### 水滴航天器
+
+水滴（`aerobatics:droplet`）的载具包放在服务器的 `config/flymetothemcoo/packs`。V → Mcoo Like Jagger → 航天器。特技驾驶、拉绳转向、自动压坡与横滚回正、拉绳准星均可独立切换，默认开启。关闭拉绳后使用鼠标直控。
 
 1.5.7 减轻了加速时的镜头震动，加力时第三人称镜头额外后拉 3.5 格。基础偏移设为 16 格时，需使用 FlyMe 26.62.124 或更新版本的客户端才能获得完整后拉效果。
 
@@ -101,9 +96,9 @@ FlightAssistant Continued 3.2.0 的水平仪和俯仰梯在特技接管期间使
 
 水滴载具包 1.0.5 的满耐久为 150。维修消耗 4 个铁锭和 1 颗钻石，恢复 75 点耐久。可用煤炭、木炭、烈焰棒和烈焰粉加注，普通飞行每单位燃料可飞 130 格。
 
-水滴 A/D 与肩键横滚每 tick 加速 20%，反打先每 tick 减速 25% 至零，下一拍再反向加速。搭配 FlyMe 26.61.118，第三人称显示发动机流光与淡蓝发光环。水滴不产生翼尖扰流。有翼航天器可在载具包配置翼尖扰流，仅在主世界显示。驾驶员在第一人称中隐藏水滴机身与尾部效果。
+水滴 A/D 与肩键横滚每 tick 加速 26%，反打先每 tick 减速 32% 至零，下一拍再反向加速。第三人称显示发动机流光与淡蓝发光环。水滴不产生翼尖扰流。有翼航天器可在载具包配置翼尖扰流，仅在主世界显示。驾驶员在第一人称中隐藏水滴机身与尾部效果。
 
-键位可在原版控制页或 Aerobatics 设置页改绑，附属页支持 Esc 取消和 Delete 清除。红色叹号表示冲突，默认共用原版移动和 Fly 键位的六个轴键及 Fly 对应的 Z/C 横移键除外。带驾驶键优先级的 Fly 客户端会在驾驶位优先分发当前飞行模式的按键，下机或进入菜单后恢复原版分发。手柄在 Controlify 的动作列表中单独改绑。
+键位可在原版控制页或 Jagger 设置页改绑，附属页支持 Esc 取消和 Delete 清除。红色叹号表示冲突，默认共用原版移动和 Fly 键位的六个轴键及 Fly 对应的 Z/C 横移键除外。带驾驶键优先级的 Fly 客户端会在驾驶位优先分发当前飞行模式的按键，下机或进入菜单后恢复原版分发。手柄在 Controlify 的动作列表中单独改绑。
 
 油门或总距、俯仰、横滚和受支持的独立横移会渐进响应。键盘按下约 3–5 tick 到满指令，松开最迟 3 tick 归零。反向时先把原输入减到零，再向新方向起步。混合输入时同轴键盘优先，两个相反按键同时按下会互相抵消。摇杆默认线性，可在「操控参数」调整曲线。正值让小幅输入更柔和，负值提高小幅输入的响应，扳机保持比例输入。
 
@@ -111,10 +106,7 @@ FlightAssistant Continued 3.2.0 的水平仪和俯仰梯在特技接管期间使
 
 - 双端协商机身轴后，空中固定翼可连续俯仰和横滚。保持 `S` 可做向上大回环，转动轴跟随机翼。按住俯仰或横滚时暂缓回正，松开后恢复。高度与速度由玩家掌握。旧服仍使用各轴原有上限。
 - 特技接管时，第一人称直接对齐机头。使用带镜头锁定接口的 Fly 时，镜头俯仰随飞机抬头或低头。Alt 可水平环顾，松开后朝向机头。固定翼小幅横移鼠标时，偏航灵敏度会按位移降至常规的 75%–100%。辅助回正逐步起速，固定翼峰值为手动速率的 65%，直升机为 55%。
-- 直升机和旋翼机须先手动起飞。旋翼机需先保持正总距预旋。辅助在离地、燃料和耐久数据有效、运动表明已有足够升力时才捕获。平移或升降时释放相应目标，松开后重新捕获。持续偏航时水平修正也随航向调整。
-- 固定翼、直升机和旋翼机在空中可用鼠标上下控制机体俯仰，支持原版的反转鼠标 Y 轴。键盘或手柄操作俯仰时优先使用该输入。鼠标松开后指令逐渐归零。协商直升机连续机身轴时，鼠标轴峰值为满轴的 75%，待追角上限 42°，输入停止后约 0.14 秒减半。其他模式的待追角最多为 120°，约 0.4 秒减半。
-- 直升机达到工作转速并离地后，Z/C 可与偏航、升降、俯仰或横滚同时使用。近水平松开横移键会短暂制动。开启辅助时，手动俯仰或横滚期间暂停悬停修正，松手后先回正再尝试重新捕获。
-- 「正在捕获」表示仍在制动或收敛。稳定判据为连续 20 次采样满足水平距离与绝对高度误差之和小于 0.35 格、绝对垂速小于 0.012 格/tick、水平速度小于 0.018 格/tick。侧向推力缺失或修正长期饱和、漂移无法收敛时降级为姿态稳定，可手动操作后重试。接地、燃料耗尽或遥测不足时暂停悬停。API 1.1 没有转速读数，不能保证每种包都能定点。
+- 直升机须先手动起飞。直立离地后使用悬停键进入辅助，微移和升降后松手重新定点。接地或转速调节器停用时退出悬停。
 - 四旋翼和飞艇继续由 Fly 控制。附属通过 Fly 的公开输入与镜头接口接管驾驶。
 
 ### 配置
@@ -136,6 +128,21 @@ FlightAssistant Continued 3.2.0 的水平仪和俯仰梯在特技接管期间使
 
 特技接管时，F5 前视和后视都以随机身姿态旋转的载具中心为基准，共用一组随镜头旋转的偏移。「偏移归零」恢复默认偏移。偏移仅在特技接管且启用姿态跟随时生效，按住 Fly 的自由视角键会暂时释放自定义偏移。Fly 相机构建沿合成后的实际方向做遮挡检测，遇墙收近。第一人称沿用载具包的机舱位置。
 
+## 维护入口
+
+源码位于 `src/main/java/dev/mcoo/aerobatics`。包名沿用旧版，以保持 Fabric 入口、Mixin 和本地回放工具兼容。
+
+| 修改内容 | 入口 |
+| --- | --- |
+| 键盘默认键、设置页顺序 | `input/VehicleBindings`。控制逻辑按名称读取，旧探针依赖 `all` 列表顺序 |
+| 手柄动作与输入层 | `integration/ControlifyCompat.Action`。枚举名的小写形式是持久化 ID；同时检查语言文件和默认映射 |
+| 飞行控制 | `integration/FlightProvider` 管理接管、鼠标和相机，按 tick 将 `FlightFrame` 交给 `AircraftControls`、`HelicopterControls` 或 `SpaceshipControls`。算法在 `control/` |
+| 地面驾驶 | `integration/GroundProvider` 对接 FlyMe，`control/RoadControl` 计算辅助和挡位，`integration/GroundCamera` 管理镜头 |
+| 设置、改键与车库 | `ui/AerobaticsScreen` 管理页面切换和保存，控件分属 `FlightPage`、`GroundPage`、`GaragePage` 和 `BindingEditor` |
+| 准星与仪表 | `ui/FlightHud`、`ui/RacingHud` 读取控制器快照 |
+| 配置兼容 | `config/Settings` 管理当前值，`RoadSetup` 映射旧车档案字段，`SettingsStore` 负责读写；修改后跑 `settingsTest` |
+| FlyMe 分支差异 | `integration/FlyMeCapabilities` 探测能力。仅旧 PR 存在的签名放在 `src/preview` 的 `PreviewApi` |
+
 ## 从源码构建
 
 项目使用 Java 25、Gradle 9.9.3 和 MC 26.2 已命名的客户端类。所有游戏和模组依赖都为本地 `compileOnly`，不随附属打包。构建需要 Controlify 的 API，玩家运行时可以不安装 Controlify。已准备好本项目沙箱时，直接在 PowerShell 运行以下命令，使用自己安装的 JDK 25。
@@ -145,13 +152,13 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '.sandbox/gradle'
 .\gradlew.bat --no-daemon --max-workers 2 clean build
 ```
 
-已安装 Gradle 9.9.3 的机器可用 `gradle --offline --no-daemon --max-workers 2 clean build`。输出在 `build/libs`。自包含断言分别在 `controllerTest`、`settingsTest` 和 `padTest` 执行，另有 `verifyMod` 审核 JAR。没有额外的 JUnit 测试引擎。
+已安装 Gradle 9.9.3 的机器可用 `gradle --offline --no-daemon --max-workers 2 clean build`。输出在 `build/libs`。自包含断言分别在 `controllerTest`、`settingsTest`、`roadTest` 和 `padTest` 执行，另有 `verifyMod` 审核 JAR。没有额外的 JUnit 测试引擎。
 
-新工作区需要先准备依赖。将下面文件放到一个目录中，用 Python 3 运行 `python tools/prepare.py "<本机 .minecraft>" "<依赖目录>"`。脚本针对 Windows x64 的 `versions/26.2-Fabric 0.19.3`，提取 API 1.5。加上 `--test-assets` 可另外复制本地资源并生成测试包。
+新工作区需要先准备依赖。将下面文件放到一个目录中，用 Python 3 运行 `python tools/prepare.py "<本机 .minecraft>" "<依赖目录>"`。脚本针对 Windows x64 的 `versions/26.2-Fabric 0.19.3`，提取官方和预览版两套 API。加上 `--test-assets` 可另外复制本地资源并生成测试包。
 
-- `fabric-api-0.159.0+26.2.jar`，编译与沙箱测试固定使用最低版本。玩家已有同一 MC 版本的较新兼容版时可直接保留。
+- `fabric-api-0.159.0+26.2.jar`，编译使用最低版本。玩家已有同一 MC 版本的较新兼容版时可直接保留。
 - `hiore-26.53.62+26.2.jar`，对应 [HiOre 源码](https://github.com/GeminiAlpha-1/HiOre/tree/ad3313970f25fe7c2897e8c5668644582d1822c9)
-- `flymetothemcoo-26.62.120+26.2.jar`，构建时从中提取公开 API。
+- `flymetothemcoo-26.67.133+26.2.jar` 与 `flymetothemcoo-26.69.135+26.2.jar`，也可提供对应的 `-standalone.jar` 或 `flymetothemcoo-api-<版本>.jar`。两套 API 分开编译，游戏中只装一个 FlyMe。
 - 文件名包含 controlify 和 26.2、内部版本为 `4.1.0+mc26.2` 的 [Controlify](https://github.com/isXander/Controlify) JAR
 
 代码按 GPL-3.0-only 发布。外部组件见 NOTICE。测试复现、运行环境和限制见 TESTING.md。

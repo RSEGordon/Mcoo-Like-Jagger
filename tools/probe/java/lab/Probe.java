@@ -196,7 +196,7 @@ public final class Probe implements ClientModInitializer {
         System.out.println("[LAB] complete " + PROFILE);
         mc.stop();
     }
-    private boolean ui(Minecraft mc, int t) throws ReflectiveOperationException {
+    private boolean ui(Minecraft mc, int t) throws Exception {
         if (t==0) {
             System.out.println("[LAB] HiOre entries=" + HiOreScreenRegistry.entries());
             System.out.println("[LAB] loaded preferences enabled=" + AerobaticsClient.settings().enabled);
@@ -214,9 +214,9 @@ public final class Probe implements ClientModInitializer {
         }
         if (t==70) {
             var screen = mc.gui.screen();
-            var fields = AerobaticsScreen.class.getDeclaredField("keyFields");
-            fields.setAccessible(true);
-            var all = (dev.hiore.components.OreKeybind[])fields.get(screen);
+            var host = (dev.hiore.adapter262.HiOreHost) GarageCheck.field(screen, "host");
+            var all = host.scene().root().children().stream().filter(dev.hiore.components.OreKeybind.class::isInstance)
+                    .toArray(dev.hiore.components.OreKeybind[]::new);
             if (all.length != 10 || java.util.Arrays.stream(all).anyMatch(k -> k.isConflict())) {
                 throw new AssertionError("default fields");
             }

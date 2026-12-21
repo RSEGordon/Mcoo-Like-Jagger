@@ -50,9 +50,10 @@ final class DriftCheck {
             }
         }
         if(n==70) {
-            var save=AerobaticsScreen.class.getDeclaredMethod("saveGarage");
-            save.setAccessible(true);
-            save.invoke(mc.gui.screen());
+            var host = (dev.hiore.adapter262.HiOreHost) GarageCheck.field(mc.gui.screen(), "host");
+            var save = host.scene().root().children().stream()
+                    .filter(dev.hiore.components.OreButton.class::isInstance).toList().getLast();
+            GarageCheck.click(save, .5f);
             cfg.groundDistance=-3;
         }
         if(n==74) mc.gui.setScreen(null);
@@ -118,7 +119,18 @@ final class DriftCheck {
             Probe.shot(mc);
         }
         if(t==332) cfg.racingHud=false;
-        return t>=348;
+        if (t == 345) {
+            if (!AerobaticsClient.driving() || dev.mcoo.aerobatics.integration.GroundProvider.redline() <= 0)
+                throw new AssertionError("missing driving telemetry before release");
+            cfg.groundEnabled = false;
+            AerobaticsClient.changed();
+        }
+        if (t < 355) return false;
+        var idle = dev.mcoo.aerobatics.integration.GroundProvider.telemetry();
+        if (idle.gear() != 0 || idle.rpm() != 0 || idle.redline() != 0 || idle.interventions() != 0)
+            throw new AssertionError("stale telemetry after release: " + idle);
+        System.out.println("[LAB] released driving telemetry: " + idle);
+        return true;
     }
     static boolean counter(Minecraft mc, int t) {
         if (t == 0) mc.player.connection.sendCommand("flymetothemcoo proxy def ford_mustang_65_race:mustang_65_race");

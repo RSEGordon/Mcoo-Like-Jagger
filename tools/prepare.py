@@ -60,16 +60,23 @@ for source in (mods,version/'mods',pad):
     break
 else:
     raise FileNotFoundError('Controlify 4.1.0+mc26.2 required at compile time only')
-fly_version = '26.66.133+26.2'
-host = f'flymetothemcoo-{fly_version}.jar'
-api = f'flymetothemcoo-api-{fly_version}.jar'
-if (mods/host).exists():
-    stage(mods/host,game/'mods')
-with zipfile.ZipFile(game/'mods'/host) as z:
-    metadata = json.loads(z.read('fabric.mod.json'))
-    if (metadata['id'], metadata['version']) != ('flymetothemcoo', fly_version):
-        raise ValueError(f'Expected {host}, found {metadata["id"]} {metadata["version"]}')
-    (deps/api).write_bytes(z.read('META-INF/jars/'+api))
+# Compile the main and preview bridges separately. Never install both hosts together.
+for fly_version in ('26.67.133+26.2', '26.69.135+26.2'):
+    api = f'flymetothemcoo-api-{fly_version}.jar'
+    host = f'flymetothemcoo-{fly_version}'
+    candidates = [mods/(host+suffix) for suffix in ('.jar', '-standalone.jar')]
+    archive = next((p for p in candidates if p.is_file()), None)
+    if archive is None:
+        if (mods/api).is_file():
+            stage(mods/api, deps/api)
+        if not (deps/api).is_file():
+            raise FileNotFoundError(f'Provide {api} or {host}.jar')
+        continue
+    with zipfile.ZipFile(archive) as z:
+        metadata = json.loads(z.read('fabric.mod.json'))
+        if (metadata['id'], metadata['version']) != ('flymetothemcoo', fly_version):
+            raise ValueError(f'Expected {host}, found {metadata["id"]} {metadata["version"]}')
+        (deps/api).write_bytes(z.read('META-INF/jars/'+api))
 with zipfile.ZipFile(deps/fabric_jar) as z:
     metadata = json.loads(z.read('fabric.mod.json'))
     if (metadata['id'], metadata['version']) != ('fabric-api', fabric_version):

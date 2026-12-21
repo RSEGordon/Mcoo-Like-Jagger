@@ -1,5 +1,40 @@
 # Mcoo Like Jagger 本地验收记录
 
+## 3.0.0+26.2 · 控制、界面与车辆档案重构
+
+2026-12-22，Minecraft Java 26.2、Java 25、Fabric API 0.161.0、HiOre 26.53.62。用 `build/libs` 的客户端成品在独立游戏目录运行，每次创建新存档。按键、鼠标和 Controlify 设备由探针模拟。以下编号对应本地 `.sandbox/runs/<场景>-<编号>/client.log`，不是多人服或实体手柄测试。
+
+| FlyMe | 场景与运行编号 | 检查 |
+| --- | --- | --- |
+| 官方 26.67.133 | `official_tune-1797872726827` | 维护页提交，服务器回读漂移 0.25、前轴分配 0.50 |
+| 官方 | `plane_feel-1797872771716` | 座舱、F5 前后视、Alt 环顾、缓回正；最终俯仰 −0.032° |
+| 官方 | `heli_collective-1797872954699` | 总距起飞、悬停、开关菜单、鼠标周期变距、调平和下降；恢复悬停时总距 0.7501 |
+| 官方 | `starship-1797872917659` | 空格起飞、横滚反打、巡航、加力、悬停、鼠标直控和自动降落；落地后位移小于 0.001 格 |
+| 官方 | `key_priority-1797873224196` | 丢弃键和攻击键分发、物品栏和 F5、失焦后交还原版及恢复接管 |
+| 官方 | `race_hud-1797873255336` | 漂移中 ESC 和反打介入，缺少四轮遥测时 ABS/TCS 不误报；关闭高级驾驶后挡位、RPM、红线和介入位全部清零 |
+| PR 26.69.135 | `ui-1797872727016`、`ship_ui-1797872865777` | 改键冲突、Esc、鼠标侧键、Delete、相机滑块和航天器开关持久化 |
+| PR | `garage_tune-1797872770273`、`road_tune-1797872819605` | 关闭高级驾驶后入口禁用、调校草稿保存、驾驶设置与调校隔离，短长齿比极速 23.69 / 32.31 m/s |
+| PR | `road_pad-1797873019070` | 右杆环顾、后视、两种视角回中、动态距离、油门制动重叠和手动 1 → 2 → 1 |
+| PR | `heli_pad-1797873086233`、`droplet_pad-1797873127141` | 直升机总距、悬停、脚舵和周期变距；航天器普通/特技切换、双摇杆、扳机和肩键反打 |
+
+以上 13 个场景均使用 SHA-256 为 `d380d8d429e1d8b7ac4406f71c73b19e848d4f808de48bd2896451f046b097d9` 的客户端包。三个游戏实例并发时，`road_pad-1797872727017` 在第 33 tick 镜头未回中，`heli_collective-1797872823815` 在悬停阶段有一拍未取得旋翼遥测。单独复跑保留原断言，前者第 33 tick 偏航归零，后者完整通过。建议串行复现涉及渲染插值和遥测时限的场景。
+
+`gradlew.bat --offline build --rerun-tasks` 运行四组断言与 `verifyMod`。新增 2.x JSON 兼容、保存失败后切车再切回、默认值与单车调校隔离检查。对照 `v2.5.1+26.2` 的 32 个键盘 ID、默认值、顺序，以及 61 个 Controlify 动作 ID、所属层和轴读取位置。
+
+复现需要现有游戏沙箱、测试包和两个 FlyMe 工程的 standalone 构建；具体路径见 `tools/probe/run.py`。PowerShell 设置 `JAVA_HOME` 指向 JDK 25，构建后运行：
+
+```powershell
+.\tools\probe\compile.ps1
+$env:LAB_CAMERA_FLY = '9'
+Remove-Item Env:LAB_ADDON_VERSION -ErrorAction SilentlyContinue
+$env:LAB_OFFICIAL = '1'
+python -X utf8 tools/probe/run.py official_tune plane_feel heli_collective starship key_priority race_hud
+Remove-Item Env:LAB_OFFICIAL
+python -X utf8 tools/probe/run.py ui garage_tune road_tune ship_ui road_pad heli_pad droplet_pad
+```
+
+`run.py` 默认读取 `build.gradle` 的版本。飞船探针按当前操作先长按空格确认，再推进；从 `DESCENDING` 阶段检查服务端落地位置，避免把仍在制动的擦地当成停靠。以下 1.x 记录是历史环境，不能直接作为 3.0 的安装说明。
+
 ## 1.4.0 · 航天器
 
 FlyMe 26.58.114、MC 26.2、JDK 25。设置 LAB_CAMERA_FLY=9，编译探针后运行 `python -X utf8 tools/probe/run.py starship droplet_pad droplet_speed droplet camera_roll ui ship_ui`。录制前设置 LAB_RECORD=true，使用 `python tools/probe/ship_video.py <starship运行目录名> <droplet_pad运行目录名>` 合成带输入的 10 fps 录像。使用测试实例内部合成键鼠和模拟 Controlify 设备。初次同步写图干扰测试，改为异步写盘。初次以接地标记判断画面落地时仍有姿态回放延迟，最终独立检查服务端位置和画面实际着地位置。

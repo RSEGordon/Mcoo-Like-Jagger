@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Join-Path $PSScriptRoot '../..')
 $jdk = $env:JAVA_HOME
 $classes = '.sandbox/probe-classes'
-$api = '.sandbox/fly-tuning/flymetothemcoo-api/build/libs/flymetothemcoo-api-26.69.135+26.2.jar'
+$api = '.sandbox/deps/flymetothemcoo-api-26.69.135+26.2.jar'
 $classPath = ".sandbox/lib/*;$api;.sandbox/deps/hiore-26.53.62+26.2.jar;.sandbox/fabric/0.159.0+26.2/*;build/classes/java/main"
 New-Item -ItemType Directory -Force $classes | Out-Null
 $files = (Get-ChildItem tools/probe/java -Filter '*.java' -Recurse).FullName

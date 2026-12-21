@@ -17,6 +17,7 @@ import dev.mcoo.aerobatics.input.PadInput;
 import dev.mcoo.aerobatics.ui.AerobaticsScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import static dev.mcoo.aerobatics.integration.ControlifyCompat.Action.*;
 
 /** Loaded by Controlify only. No optional class appears in the core entrypoint's type graph. */
 public final class ControlifyCompat implements ControlifyEntrypoint {
@@ -28,25 +29,80 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
     private static final Identifier SHIP_NORMAL = id("ship_normal");
     private static final Identifier SHIP_ACRO = id("ship_acro");
     private static final Identifier SHIP_LOOK = id("ship_look");
-    private static final String[] NAMES = {"down", "up", "left", "right", "increase", "decrease",
-            "yaw_left", "yaw_right", "strafe_left", "strafe_right",
-            "ship_climb", "ship_descend", "ship_forward", "ship_backward",
-            "ship_steer_left", "ship_steer_right", "ship_strafe_left", "ship_strafe_right",
-            "ship_roll_left", "ship_roll_right", "ship_yaw_left", "ship_yaw_right",
-            "ship_pitch_down", "ship_pitch_up", "road_drive", "road_reverse", "road_steer_left", "road_steer_right", "road_handbrake",
-            "road_look_left", "road_look_right", "road_look_up", "road_look_down", "road_rear",
-            "star_thrust", "star_brake", "star_rise", "star_sink", "star_boost",
-            "star_view_left", "star_view_right", "star_view_up", "star_view_down", "star_slide_mode",
-            "heli_raise","heli_lower","heli_left","heli_right","heli_hover","heli_fine","heli_level",
-            "heli_forward","heli_back","heli_bank_l","heli_bank_r","heli_view_l","heli_view_r","heli_view_u","heli_view_d",
-            "road_shift_up", "road_shift_down"};
-    private static final Identifier[] LAYERS = {FLIGHT, FLIGHT, FLIGHT, FLIGHT, FLIGHT, FLIGHT,
-            HEADING, HEADING, FLIGHT, FLIGHT, SHIP_NORMAL, SHIP_NORMAL, SHIP_NORMAL, SHIP_NORMAL,
-            SHIP_NORMAL, SHIP_NORMAL, SHIP_ACRO, SHIP_ACRO, SHIP_ACRO, SHIP_ACRO,
-            SHIP_ACRO, SHIP_ACRO, SHIP_ACRO, SHIP_ACRO, ROAD, ROAD, ROAD, ROAD, ROAD, ROAD, ROAD, ROAD, ROAD, ROAD,
-            SHIP_ACRO, SHIP_ACRO, SHIP_ACRO, SHIP_ACRO, SHIP_ACRO, SHIP_LOOK, SHIP_LOOK, SHIP_LOOK, SHIP_LOOK, SHIP_LOOK,
-            HELI,HELI,HELI,HELI,HELI,HELI,HELI,HELI,HELI,HELI,HELI,HELI,HELI,HELI,HELI,ROAD,ROAD};
-    private final ActionAccessor[] actions = new ActionAccessor[NAMES.length];
+    // Enum names are persisted as lower-case Controlify action IDs.
+    enum Action {
+        DOWN(FLIGHT),
+        UP(FLIGHT),
+        LEFT(FLIGHT),
+        RIGHT(FLIGHT),
+        INCREASE(FLIGHT),
+        DECREASE(FLIGHT),
+        YAW_LEFT(HEADING),
+        YAW_RIGHT(HEADING),
+        STRAFE_LEFT(FLIGHT),
+        STRAFE_RIGHT(FLIGHT),
+        SHIP_CLIMB(SHIP_NORMAL),
+        SHIP_DESCEND(SHIP_NORMAL),
+        SHIP_FORWARD(SHIP_NORMAL),
+        SHIP_BACKWARD(SHIP_NORMAL),
+        SHIP_STEER_LEFT(SHIP_NORMAL),
+        SHIP_STEER_RIGHT(SHIP_NORMAL),
+        SHIP_STRAFE_LEFT(SHIP_ACRO),
+        SHIP_STRAFE_RIGHT(SHIP_ACRO),
+        SHIP_ROLL_LEFT(SHIP_ACRO),
+        SHIP_ROLL_RIGHT(SHIP_ACRO),
+        SHIP_YAW_LEFT(SHIP_ACRO),
+        SHIP_YAW_RIGHT(SHIP_ACRO),
+        SHIP_PITCH_DOWN(SHIP_ACRO),
+        SHIP_PITCH_UP(SHIP_ACRO),
+        ROAD_DRIVE(ROAD),
+        ROAD_REVERSE(ROAD),
+        ROAD_STEER_LEFT(ROAD),
+        ROAD_STEER_RIGHT(ROAD),
+        ROAD_HANDBRAKE(ROAD),
+        ROAD_LOOK_LEFT(ROAD),
+        ROAD_LOOK_RIGHT(ROAD),
+        ROAD_LOOK_UP(ROAD),
+        ROAD_LOOK_DOWN(ROAD),
+        ROAD_REAR(ROAD),
+        STAR_THRUST(SHIP_ACRO),
+        STAR_BRAKE(SHIP_ACRO),
+        STAR_RISE(SHIP_ACRO),
+        STAR_SINK(SHIP_ACRO),
+        STAR_BOOST(SHIP_ACRO),
+        STAR_VIEW_LEFT(SHIP_LOOK),
+        STAR_VIEW_RIGHT(SHIP_LOOK),
+        STAR_VIEW_UP(SHIP_LOOK),
+        STAR_VIEW_DOWN(SHIP_LOOK),
+        STAR_SLIDE_MODE(SHIP_LOOK),
+        HELI_RAISE(HELI),
+        HELI_LOWER(HELI),
+        HELI_LEFT(HELI),
+        HELI_RIGHT(HELI),
+        HELI_HOVER(HELI),
+        HELI_FINE(HELI),
+        HELI_LEVEL(HELI),
+        HELI_FORWARD(HELI),
+        HELI_BACK(HELI),
+        HELI_BANK_L(HELI),
+        HELI_BANK_R(HELI),
+        HELI_VIEW_L(HELI),
+        HELI_VIEW_R(HELI),
+        HELI_VIEW_U(HELI),
+        HELI_VIEW_D(HELI),
+        ROAD_SHIFT_UP(ROAD),
+        ROAD_SHIFT_DOWN(ROAD);
+
+        final Identifier layer;
+        final String path;
+
+        Action(Identifier layer) {
+            this.layer = layer;
+            path = name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    private final java.util.EnumMap<Action, ActionAccessor> actions = new java.util.EnumMap<>(Action.class);
 
     private static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(AerobaticsClient.MOD_ID, path);
@@ -81,25 +137,25 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
                     .activeWhen(mc -> !FlightProvider.freeLook()).register();
         });
         ActionEvents.REGISTER_ACTIONS.subscribeForever(registry -> {
-            for (int i = 0; i < actions.length; i++) {
-                actions[i] = registry.register(ActionSpec.builder().id(id(NAMES[i]))
+            for (var action : Action.values()) {
+                actions.put(action, registry.register(ActionSpec.builder().id(id(action.path))
                         .category(Component.translatable("key.category.mcoo_like_jagger.controls"))
-                        .name(Component.translatable("key.mcoo_like_jagger." + NAMES[i]))
-                        .layer(LAYERS[i]).build());
+                        .name(Component.translatable("key.mcoo_like_jagger." + action.path))
+                        .layer(action.layer).build()));
             }
             PadInput.attach(() -> read(ControlifyApi.get()));
-            FlightProvider.viewSource = () -> view;
-            FlightProvider.heliSource = () -> readHeli(ControlifyApi.get());
+            SpaceshipControls.viewSource = () -> view;
+            HelicopterControls.heliSource = () -> readHeli(ControlifyApi.get());
             if (AerobaticsClient.groundAvailable()) GroundProvider.attach(() -> readRoad(ControlifyApi.get()));
         });
         ActionEvents.REGISTER_PROXIES.subscribeForever(manager -> {
-            var mappings = AerobaticsClient.bindings();
-            for (var key : AerobaticsClient.shipBindings()) manager.dontAutoProxyKeyMapping(key);
-            for (var key : AerobaticsClient.heliBindings()) manager.dontAutoProxyKeyMapping(key);
-            for (var key : AerobaticsClient.groundBindings()) manager.dontAutoProxyKeyMapping(key);
-            for (int i = 0; i < 6; i++) manager.dontAutoProxyKeyMapping(mappings[i]);
-            manager.dontAutoProxyKeyMapping(mappings[AerobaticsClient.STRAFE_LEFT]);
-            manager.dontAutoProxyKeyMapping(mappings[AerobaticsClient.STRAFE_RIGHT]);
+            var controls = AerobaticsClient.controls();
+            for (var key : controls.ship.all) manager.dontAutoProxyKeyMapping(key);
+            for (var key : controls.heli.all) manager.dontAutoProxyKeyMapping(key);
+            for (var key : controls.ground.all) manager.dontAutoProxyKeyMapping(key);
+            for (var key : controls.flight.axes) manager.dontAutoProxyKeyMapping(key);
+            manager.dontAutoProxyKeyMapping(controls.flight.strafeLeft);
+            manager.dontAutoProxyKeyMapping(controls.flight.strafeRight);
             // Toggle and settings remain standard mod key proxies in Controlify.
         });
         LookEvents.REGISTER.subscribeForever(registry -> {
@@ -119,56 +175,56 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
                 }));
     }
 
-    private float axis(Controller controller, int index) {
-        var action = actions[index].onOrNull(controller);
+    private float axis(Controller controller, Action binding) {
+        var action = actions.get(binding).onOrNull(controller);
         if (action == null) return 0;
         float value = action.continuous().getContinuous();
         return value == 0f && action.latch().isLatchActive() ? 1f : value;
     }
 
-    private FlightProvider.HeliPad readHeli(ControlifyApi api) {
+    private HelicopterControls.HeliPad readHeli(ControlifyApi api) {
         if (!api.currentInputMode().isController()) return null;
         var c=api.getCurrentController().orElse(null);
         if (c==null) return null;
-        return new FlightProvider.HeliPad(axis(c,44)-axis(c,45),axis(c,47)-axis(c,46),axis(c,51)-axis(c,52),
-                axis(c,54)-axis(c,53),axis(c,56)-axis(c,55),axis(c,58)-axis(c,57),
-                axis(c,48)>.5f,axis(c,49)>.5f,axis(c,50)>.5f);
+        return new HelicopterControls.HeliPad(axis(c, HELI_RAISE)-axis(c, HELI_LOWER),axis(c, HELI_RIGHT)-axis(c, HELI_LEFT),axis(c, HELI_FORWARD)-axis(c, HELI_BACK),
+                axis(c, HELI_BANK_R)-axis(c, HELI_BANK_L),axis(c, HELI_VIEW_R)-axis(c, HELI_VIEW_L),axis(c, HELI_VIEW_D)-axis(c, HELI_VIEW_U),
+                axis(c, HELI_HOVER)>.5f,axis(c, HELI_FINE)>.5f,axis(c, HELI_LEVEL)>.5f);
     }
 
     private GroundProvider.Pedals readRoad(ControlifyApi api) {
         var c = api.getCurrentController().orElse(null);
         if (c == null || !api.currentInputMode().isController()) return null;
-        return new GroundProvider.Pedals(axis(c,24), axis(c,25), axis(c,26), axis(c,27), axis(c,28) > .5f,
-                axis(c,30) - axis(c,29), axis(c,32) - axis(c,31), axis(c,33) > .5f,
-                axis(c,59) > .5f, axis(c,60) > .5f);
+        return new GroundProvider.Pedals(axis(c, ROAD_DRIVE), axis(c, ROAD_REVERSE), axis(c, ROAD_STEER_LEFT), axis(c, ROAD_STEER_RIGHT), axis(c, ROAD_HANDBRAKE) > .5f,
+                axis(c, ROAD_LOOK_RIGHT) - axis(c, ROAD_LOOK_LEFT), axis(c, ROAD_LOOK_DOWN) - axis(c, ROAD_LOOK_UP), axis(c, ROAD_REAR) > .5f,
+                axis(c, ROAD_SHIFT_UP) > .5f, axis(c, ROAD_SHIFT_DOWN) > .5f);
     }
 
-    private FlightProvider.ShipView view = FlightProvider.ShipView.IDLE;
+    private SpaceshipControls.ShipView view = SpaceshipControls.ShipView.IDLE;
     private boolean awaitCenter;
 
     private PadInput read(ControlifyApi api) {
-        view = FlightProvider.ShipView.IDLE;
+        view = SpaceshipControls.ShipView.IDLE;
         if (!api.currentInputMode().isController()) return null;
         Controller c = api.getCurrentController().orElse(null);
         if (c == null) return null;
         if (AerobaticsClient.spaceshipPiloting()) {
-            float climb = axis(c, 10), descend = axis(c, 11);
-            float forward = axis(c, 12), backward = axis(c, 13);
+            float climb = axis(c, SHIP_CLIMB), descend = axis(c, SHIP_DESCEND);
+            float forward = axis(c, SHIP_FORWARD), backward = axis(c, SHIP_BACKWARD);
             if (!AerobaticsClient.flying()) {
                 return new PadInput(0, 0, 0, 0, climb, descend,
-                        axis(c, 14), axis(c, 15), 0, 0, forward, backward);
+                        axis(c, SHIP_STEER_LEFT), axis(c, SHIP_STEER_RIGHT), 0, 0, forward, backward);
             }
-            float x = axis(c,40)-axis(c,39), y = axis(c,42)-axis(c,41);
-            boolean slide = axis(c,43) > .5f;
+            float x = axis(c, STAR_VIEW_RIGHT)-axis(c, STAR_VIEW_LEFT), y = axis(c, STAR_VIEW_DOWN)-axis(c, STAR_VIEW_UP);
+            boolean slide = axis(c, STAR_SLIDE_MODE) > .5f;
             // Releasing L3 before centering must not swing the camera sideways.
             awaitCenter = slide || awaitCenter && Math.hypot(x,y) > .08;
             double radius = Math.hypot(x,y);
             float scale = slide && radius > .08 ? (float)(.45*Math.pow((Math.min(1,radius)-.08)/.92,1.5)/radius) : 0;
-            view = new FlightProvider.ShipView(awaitCenter ? 0 : x,awaitCenter ? 0 : y,axis(c,38)>.5f,x*scale,-y*scale);
-            return new PadInput(axis(c,22),axis(c,23),axis(c,18),axis(c,19),axis(c,36),axis(c,37),
-                    axis(c,20),axis(c,21),axis(c,16),axis(c,17),axis(c,34),axis(c,35));
+            view = new SpaceshipControls.ShipView(awaitCenter ? 0 : x,awaitCenter ? 0 : y,axis(c, STAR_BOOST)>.5f,x*scale,-y*scale);
+            return new PadInput(axis(c, SHIP_PITCH_DOWN),axis(c, SHIP_PITCH_UP),axis(c, SHIP_ROLL_LEFT),axis(c, SHIP_ROLL_RIGHT),axis(c, STAR_RISE),axis(c, STAR_SINK),
+                    axis(c, SHIP_YAW_LEFT),axis(c, SHIP_YAW_RIGHT),axis(c, SHIP_STRAFE_LEFT),axis(c, SHIP_STRAFE_RIGHT),axis(c, STAR_THRUST),axis(c, STAR_BRAKE));
         }
-        return new PadInput(axis(c,0), axis(c,1), axis(c,2), axis(c,3),
-                axis(c,4), axis(c,5), axis(c,6), axis(c,7), axis(c,8), axis(c,9));
+        return new PadInput(axis(c, DOWN), axis(c, UP), axis(c, LEFT), axis(c, RIGHT),
+                axis(c, INCREASE), axis(c, DECREASE), axis(c, YAW_LEFT), axis(c, YAW_RIGHT), axis(c, STRAFE_LEFT), axis(c, STRAFE_RIGHT));
     }
 }

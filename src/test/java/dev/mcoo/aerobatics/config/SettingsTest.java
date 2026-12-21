@@ -78,6 +78,35 @@ public final class SettingsTest {
         s.selectCar(null);
         assert s.groundGear==-.35;
         assert s.cameraRight == -1.5 && s.cameraUp == 8 && s.cameraDistance == 3.2;
+        // A pre-refactor profile must survive a garage edit, including unrelated controls.
+        Files.writeString(path, """
+                {"dropletEnabled":false,"groundGear":0.1,"cars":{"legacy":{
+                  "gear":0.4,"split":0.2,"power":-0.3,"coast":0.7,"manual":true,
+                  "abs":true,"follow":true,"right":1.5,"curve":0.25}}}
+                """);
+        s = Settings.load(path);
+        s.selectCar("legacy");
+        assert !s.spaceshipEnabled && s.groundGear == .4 && s.frontBias == .2;
+        assert s.powerLock == -.3 && s.coastLock == .7 && s.driftCamera;
+        draft = s.draft("legacy");
+        draft.groundGear = -.2;
+        draft.groundRight = 0;
+        draft.roadAbs = false;
+        try {
+            s.saveTune("legacy", draft, path.resolve("not-a-directory.json"));
+            throw new AssertionError("save must fail when the parent is a file");
+        } catch (java.io.IOException expected) {
+            assert s.groundGear == .4;
+            s.selectCar(null);
+            assert s.groundGear == .1;
+            s.selectCar("legacy");
+            assert s.groundGear == .4;
+        }
+        s.saveTune("legacy", draft, path);
+        s = Settings.load(path);
+        assert s.groundGear == .1;
+        s.selectCar("legacy");
+        assert s.groundGear == -.2 && s.manualGears && s.roadAbs && s.groundRight == 1.5 && s.groundCurve == .25;
         Files.writeString(path, "{\"sensitivity\":-2,\"response\":42,\"trim\":-99}");
         s = Settings.load(path);
         assert !s.enabled && s.assist && s.sensitivity == .01 && s.response == .30 && s.trim == -15;

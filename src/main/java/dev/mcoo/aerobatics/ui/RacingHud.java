@@ -23,6 +23,7 @@ public final class RacingHud {
     private String fuel,health,chain,award,total,multiplier,angle,gear;
     private static final String[] AIDS={"ABS","TCS","ESC","CS"};
     private float needle;
+    private int interventions;
     private String revs;
     private float displaySpeed;
 
@@ -62,13 +63,15 @@ public final class RacingHud {
         vehicle=v;
         owner=g.instanceId();
         visible(!client.gui.hud.isHidden());
-        int rpm=GroundProvider.rpm();
-        needle=Math.clamp((float)rpm/Math.max(1,GroundProvider.redline()),0,1);
+        var telemetry = GroundProvider.telemetry();
+        interventions = telemetry.interventions();
+        int rpm = telemetry.rpm();
+        needle=Math.clamp((float)rpm/Math.max(1,telemetry.redline()),0,1);
         revs=(rpm+25)/50*50+" RPM";
         var pose=FlyMeApi.currentVehicleAttitude().orElse(null);
         displaySpeed=pose!=null && owner.equals(pose.instanceId())
                 ? (float)(Math.hypot(pose.velocityX(),pose.velocityZ())*72) : g.speedKmh();
-        int selected=GroundProvider.gear();
+        int selected=telemetry.gear();
         gear=g.reversing() || selected<0 ? "R" : selected>0 ? Integer.toString(selected) : g.speedKmh()<.36f ? "N":"D";
         fuel=percent(v.fuelRatio());
         health=percent(v.healthRatio());
@@ -127,7 +130,7 @@ public final class RacingHud {
             int y=gui.guiWidth()<440 ? -84 : -13;
             chip(gui,left,y,"FUEL",fuel,vehicle.lowFuelAlert()?GOLD:WHITE);
             chip(gui,left,y+14,"DUR",health,vehicle.lowHealthAlert()?PINK:WHITE);
-            int flags=GroundProvider.interventions();
+            int flags=interventions;
             int enabled=(cfg.roadAbs?1:0)|(cfg.roadTcs?2:0)|(cfg.roadEsc?4:0)|(cfg.counterAssist?8:0);
             if (!GroundProvider.supportsWheels()) enabled &= ~3;
             int x=-(Integer.bitCount(enabled)-1)*12;

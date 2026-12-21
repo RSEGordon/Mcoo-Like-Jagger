@@ -5,7 +5,7 @@
   "icon": "assets/mcoo_like_jagger/icon.png",
   "version": "${version}",
   "environment": "client",
-  "description": "Independent three-axis flight, heading control, leveling and rotor assistance for Fly Me to the Mcoo.",
+  "description": "Aircraft, helicopter, spaceship and ground controls, vehicle tuning and HUDs for Fly Me to the Mcoo.",
   "license": "GPL-3.0-only",
   "entrypoints": {
     "client": ["dev.mcoo.aerobatics.AerobaticsClient"],

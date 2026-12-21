@@ -1,6 +1,7 @@
 package lab;
 
 import dev.flymetothemcoo.api.FlyMeApi;
+import dev.flymetothemcoo.api.ShipProgram;
 import dev.mcoo.aerobatics.AerobaticsClient;
 import dev.mcoo.aerobatics.ui.AerobaticsScreen;
 import java.nio.file.Files;
@@ -15,17 +16,16 @@ public final class ShipCheck {
         if (tick<1 || tick>9) return;
         var provider = AerobaticsClient.class.getDeclaredField("provider");
         provider.setAccessible(true);
-        var client=provider.get(null);
-        var cursor=client.getClass().getDeclaredField("cursor");
-        cursor.setAccessible(true);
-        float roll=((dev.mcoo.aerobatics.control.ShipPilot.Output)cursor.get(client)).roll();
+        var client = (dev.mcoo.aerobatics.integration.FlightProvider) provider.get(null);
+        var hud = (dev.mcoo.aerobatics.integration.FlightProvider.ShipHud) client.hudState();
+        float roll = hud.cursor().roll();
         System.out.println("[ROLL] "+source+" "+tick+" "+roll);
         if (tick<=3 && roll<=0 || tick==4 && roll!=0 || tick>4 && roll>=0) throw new AssertionError("roll reversal "+roll);
     }
     private static double ground, x, z, peakBank;
     private static boolean touched;
     private static double serverX,serverZ;
-    private static boolean serverGround;
+    private static boolean serverGround, descending;
 
     public static void frame(Minecraft mc,int t,String mode,String input) throws Exception {
         var p = FlyMeApi.currentVehicleAttitude().orElseThrow();
@@ -62,29 +62,29 @@ public final class ShipCheck {
         if (t==53) mc.gui.setScreen(null);
         if (t<70) return false;
         var p=FlyMeApi.currentVehicleAttitude().orElseThrow();
-        var keys=AerobaticsClient.shipBindings();
+        var keys = AerobaticsClient.controls().ship;
         if (t==70) ground=p.y();
-        keys[0].setDown(t>=80 && t<92 || t>=106 && t<123 || t>=350 && t<455);
-        keys[3].setDown(t>=111 && t<126);
-        keys[2].setDown(t>=126 && t<142);
+        // Confirm vertical takeoff first; horizontal thrust is ignored on the ground.
+        keys.rise.setDown(t<82 || t>=98 && t<134);
+        keys.thrust.setDown(t>=80 && t<92 || t>=106 && t<123 || t>=350 && t<455);
+        keys.bankRight.setDown(t>=111 && t<126);
+        keys.bankLeft.setDown(t>=126 && t<142);
         reversal(t-126,"D-A");
         if (t==102 || t==144 || t==291 || t==515) {
             float hud=FlyMeApi.currentVehicleStatus().orElseThrow().throttle();
             check(Math.abs(hud-(t==102?.528f:t==144?1f:0f))<.02,"HUD tick="+t+" throttle="+hud);
         }
-        keys[4].setDown(t>=98 && t<134);
-        keys[6].setDown(t>=148 && t<189);
-        keys[1].setDown(t>=267 && t<284 || t>=314 && t<338);
-        keys[5].setDown(t>=398 && t<520);
+        keys.boost.setDown(t>=148 && t<189);
+        keys.brake.setDown(t>=267 && t<284 || t>=314 && t<338);
+        keys.sink.setDown(t>=398 && t<520);
         int dx=t>=205 && t<218 ? 14 : t>=302 && t<310 ? -6 : 0;
         if(t==293) AerobaticsClient.settings().shipTether=false;
         if(dx!=0) Probe.mouse(dx,0);
         String input="";
-        String[] names={"W","S","A","D","Space","Ctrl","Shift","Z","C"};
-        for(int i=0;i<keys.length;i++) if(keys[i].isDown()) input+=names[i]+" ";
+        for (var key : keys.all) if (key.isDown()) input += key.getTranslatedKeyMessage().getString() + " ";
         if(dx!=0) input+="mouse="+dx;
         if(t<550) frame(mc,t,AerobaticsClient.settings().shipTether?"tether":"direct",input.trim());
-        if(t==97) check(!p.onGround() && p.y()>ground+.3,"W launch");
+        if(t==97) check(!p.onGround() && p.y()>ground+.3,"Space launch");
         if(t==145) check(p.velocityZ()*20>40,"cruise after release");
         if(t==182) check(FlyMeApi.currentVehicleStatus().orElseThrow().afterburner() && p.velocityZ()*20>51,"hold boost");
         if(t==204) check(!FlyMeApi.currentVehicleStatus().orElseThrow().afterburner() && p.velocityZ()*20<46,"boost released");
@@ -95,7 +95,11 @@ public final class ShipCheck {
             x=p.yaw();
         }
         if(t==313) check(Math.abs(p.yaw()-x)>1,"direct mouse steering");
-        if (t>=398 && t<=545) {
+        // A low pass can skim the ground while the ship is still braking. Only the
+        // automatic descent phase releases the flight lock and permits docking.
+        if (t>=398 && FlyMeApi.currentShipProgram().map(ShipProgram::phase).orElse(null) == ShipProgram.Phase.DESCENDING)
+            descending = true;
+        if (descending && t<=545) {
             var server = mc.getSingleplayerServer();
             var uuid = mc.player.getUUID();
             server.submit(() -> {
@@ -107,7 +111,7 @@ public final class ShipCheck {
             }).join();
         }
         if(t>=400 && p.onGround() && Math.abs(p.y()-ground)<.001 && !touched) { touched=true; x=p.x(); z=p.z(); System.out.println("[LAB] touchdown tick="+t); }
-        if(t==545) check(serverGround,"server touchdown stable");
+        if(t==545) check(descending && serverGround,"automatic descent and server touchdown stable");
         if(t==545) check(touched && p.onGround() && Math.hypot(p.x()-x,p.z()-z)<.15,"landing drift="+Math.hypot(p.x()-x,p.z()-z));
         return t>559;
     }
@@ -118,8 +122,7 @@ public final class ShipCheck {
             mc.player.connection.sendCommand("flymetothemcoo proxy def aerobatics:droplet");
         }
         if (t<35) return false;
-        var keys=AerobaticsClient.shipBindings();
-        keys[4].setDown(t>=40 && t<55);
+        AerobaticsClient.controls().ship.rise.setDown(t>=40 && t<55);
         if (t==75) {
             var w = mc.getWindow();
             System.out.println("[LAB] reticle idle gui="+w.getGuiScaledWidth()+"x"+w.getGuiScaledHeight()+" fb="+w.getWidth()+"x"+w.getHeight()+" scale="+w.getGuiScale());
