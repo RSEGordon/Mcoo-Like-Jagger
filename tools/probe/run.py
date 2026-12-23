@@ -75,6 +75,13 @@ for profile in sys.argv[1:]:
         fly = lab/'spin/flymetothemcoo-26.70.137+26.2-spin-lab.jar'
     elif surface and profile != 'gravel_stock':
         fly = lab/'spin/flymetothemcoo-26.70.137+26.2-surface-lab.jar'
+    if profile in ('bank_look','plane_feel','body_loop') and os.getenv('LAB_CAMERA_MODS'):
+        mods = Path(os.environ['LAB_CAMERA_MODS'])
+        fly, = mods.glob('flymetothemcoo-26.*.jar')
+        hiore, = mods.glob('hiore-26.*.jar')
+        for old in (game/'mods').glob('hiore-*.jar'):
+            old.unlink()
+        shutil.copyfile(hiore,game/'mods'/hiore.name)
     shutil.copyfile(fly,game/'mods'/fly.name)
     shutil.copytree(template/'config',game/'config')
     if spin_pr and os.getenv('LAB_DRIFT_SPIN') in ('true', 'false'):

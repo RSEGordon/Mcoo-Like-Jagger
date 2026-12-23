@@ -8,7 +8,6 @@ import net.minecraft.util.Mth;
 import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
@@ -17,9 +16,6 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(Camera.class)
 abstract class CockpitCameraMixin {
-    @Unique private String aerobatics$alignedVehicle;
-    @Unique private float aerobatics$freeLookYawOffset;
-
     @Shadow protected abstract void setPosition(double x, double y, double z);
 
     @ModifyArgs(method = "alignWithEntity", at = @At(value = "INVOKE",
@@ -27,32 +23,15 @@ abstract class CockpitCameraMixin {
     private void aerobatics$alignCockpitBase(Args rotation) {
         Camera camera = (Camera) (Object) this;
         var client = Minecraft.getInstance();
-        if (camera.entity() != client.player) {
-            aerobatics$alignedVehicle = null;
-            return;
-        }
+        if (camera.entity() != client.player) return;
         var pose = AerobaticsClient.cameraAttitude();
-        if (pose == null) {
-            aerobatics$alignedVehicle = null;
-            return;
-        }
-        float playerYaw = rotation.get(0);
-        boolean looking = FlightProvider.freeLook() && "AIRPLANE".equals(pose.flightProfile());
-        if (!looking || !pose.instanceId().equals(aerobatics$alignedVehicle)) {
-            aerobatics$freeLookYawOffset = Mth.wrapDegrees(pose.yaw() - playerYaw);
-            aerobatics$alignedVehicle = pose.instanceId();
-        }
-        // Vanilla sets detached after this call and mirrors the front view afterwards.
-        // FlyMe adds body pitch in the cockpit but releases that axis in F5 during Alt.
-        if (!client.options.getCameraType().isFirstPerson()) {
-            if (looking && Float.isFinite(pose.pitch())) {
-                rotation.set(0, playerYaw + aerobatics$freeLookYawOffset);
-                rotation.set(1, pose.pitch() + AerobaticsClient.aircraftLookPitch());
-            }
-            return;
-        }
-        rotation.set(0, looking ? playerYaw + aerobatics$freeLookYawOffset : pose.yaw());
-        rotation.set(1, looking ? AerobaticsClient.aircraftLookPitch() : 0f);
+        if (pose == null) return;
+        // Keep the nose as the base while FlyMe releases yaw follow during Alt.
+        // FlyMe composes pitch, bank and finally the local look offsets.
+        if (!client.options.getCameraType().isFirstPerson()
+                && !(FlightProvider.freeLook() && "AIRPLANE".equals(pose.flightProfile()))) return;
+        rotation.set(0, pose.yaw());
+        rotation.set(1, 0f);
     }
 
     @Inject(method = "alignWithEntity", at = @At(value = "INVOKE",

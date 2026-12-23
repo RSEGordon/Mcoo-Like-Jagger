@@ -187,6 +187,8 @@ public final class Probe implements ClientModInitializer {
                 if (HeliCheck.step(mc,t)) stop(mc);
             } else if (PROFILE.equals("helicopter_axes")) {
                 if (BodyFlightCheck.helicopterAxes(mc,t)) stop(mc);
+            } else if (PROFILE.equals("bank_look")) {
+                if (BodyFlightCheck.bankLook(mc,t)) stop(mc);
             } else if (PROFILE.equals("plane_feel")) {
                 if (BodyFlightCheck.planeFeel(mc,t)) stop(mc);
             } else if (PROFILE.equals("cockpit_snap")) {

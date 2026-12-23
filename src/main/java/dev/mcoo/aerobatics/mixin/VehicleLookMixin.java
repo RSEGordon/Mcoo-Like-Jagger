@@ -8,10 +8,22 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Apply after interpolation so releasing RB immediately reveals the live stick angle. */
+/** Render-time offsets on the active FlyMe camera lease. */
 @Pseudo
 @Mixin(targets = "dev.flymetothemcoo.adapter262.client.compat.McooFlightSimCompat", remap = false)
-abstract class GroundRearViewMixin {
+abstract class VehicleLookMixin {
+    // FlyMe shares these local rotations between rotor and ship cameras, the
+    // cockpit transform and the frustum. Its public setters exclude airplanes.
+    @ModifyReturnValue(method = "shipYaw(F)F", at = @At("RETURN"), require = 0)
+    private static float aerobatics$aircraftYaw(float yaw) {
+        return AerobaticsClient.aircraftLook(false, yaw);
+    }
+
+    @ModifyReturnValue(method = "shipPitch(F)F", at = @At("RETURN"), require = 0)
+    private static float aerobatics$aircraftPitch(float pitch) {
+        return AerobaticsClient.aircraftLook(true, pitch);
+    }
+
     @ModifyReturnValue(method = "groundYawOffset(F)F", at = @At("RETURN"), require = 0)
     private static float aerobatics$rearYaw(float yaw) {
         if (!AerobaticsClient.groundAvailable() || !GroundProvider.rearView()) return yaw;

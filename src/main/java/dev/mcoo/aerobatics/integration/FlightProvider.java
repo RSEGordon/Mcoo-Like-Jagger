@@ -68,7 +68,7 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
         return CAMERA_OFFSET != null;
     }
 
-    private void applyCameraOffset(boolean unlockPitch) {
+    private void applyCameraOffset() {
         try {
             // A declined optional position adjustment does not affect flight arbitration.
             if (CAMERA_OFFSET != null) {
@@ -76,7 +76,7 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
                         (float) settings.cameraUp, (float) settings.cameraDistance);
             }
             if (VIEW_PITCH != null) VIEW_PITCH.invokeExact(camera, 0f);
-            if (VIEW_PITCH_LOCK != null) VIEW_PITCH_LOCK.invokeExact(camera, !unlockPitch);
+            if (VIEW_PITCH_LOCK != null) VIEW_PITCH_LOCK.invokeExact(camera, true);
         } catch (RuntimeException | Error ex) {
             throw ex;
         } catch (Throwable ex) {
@@ -164,11 +164,18 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
 
     public boolean fixedPitchCamera() {
         if (VIEW_PITCH_LOCK == null || camera == null || !acceptsInput()) return false;
-        var caps = FlyMeApi.currentControlCapabilities().orElse(null);
-        return owns(caps) && !(freeLook() && "AIRPLANE".equals(caps.flightProfile()));
+        return owns(FlyMeApi.currentControlCapabilities().orElse(null));
     }
 
-    public float aircraftLookPitch() { return lookPitch; }
+    public float aircraftLook(boolean vertical, float original) {
+        if (camera == null || !freeLook() || !acceptsInput()) return original;
+        var caps = FlyMeApi.currentControlCapabilities().orElse(null);
+        if (!owns(caps) || !"AIRPLANE".equals(caps.flightProfile())) return original;
+        if (!vertical) return lookYaw;
+        // FlyMe rotates the camera's -Z forward axis about local X. F5 front has
+        // already reversed the body frame, so its pitch offset must reverse too.
+        return Minecraft.getInstance().options.getCameraType().isMirrored() ? lookPitch : -lookPitch;
+    }
 
     public VehicleAttitude cameraAttitude() {
         if (camera == null || owner == null) return null;
@@ -190,11 +197,14 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
             dx = dy = 0;
             interrupted = true;
             if ("AIRPLANE".equals(caps.flightProfile())) {
+                if (Double.isFinite(horizontal)) {
+                    lookYaw = (float)Math.IEEEremainder(lookYaw + horizontal * settings.sensitivity, 360);
+                }
                 if (Double.isFinite(vertical)) {
                     double sign = Minecraft.getInstance().options.invertMouseY().get() ? -1 : 1;
                     lookPitch = (float)Math.clamp(lookPitch + vertical * sign * settings.sensitivity, -90, 90);
                 }
-                return false; // Vanilla handles yaw; MouseHandlerMixin consumes only the vertical delta.
+                return true;
             }
             if (!hasStrafe(caps)) return false;
             if (Double.isFinite(horizontal)) lookYaw = (float)Math.clamp(lookYaw + horizontal*settings.shipSensitivity,-160,160);
@@ -232,7 +242,7 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
         boolean submitted = false;
         try {
             boolean isShip = Settings.SPACESHIP.equals(caps.flightProfile());
-            applyCameraOffset(freeLook() && "AIRPLANE".equals(caps.flightProfile()));
+            applyCameraOffset();
             boolean rotor = ROTOR_AXES != null && FlightController.rotorAxes(caps);
             if (!acceptsInput()) {
                 suspendInput();

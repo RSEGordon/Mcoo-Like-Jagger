@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "dev.mcoo.aerobatics.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["CockpitCameraMixin", "GroundRearViewMixin", "KeyMappingMixin", "MouseHandlerMixin", "PausedFlyInputMixin", "PausedFlyTelemetryMixin", "FlightAssistantProjectionMixin", "FlightAssistantScreenSpaceMixin", "FlightAssistantPitchBarsMixin"],
+  "client": ["CockpitCameraMixin", "VehicleLookMixin", "KeyMappingMixin", "MouseHandlerMixin", "PausedFlyInputMixin", "PausedFlyTelemetryMixin", "FlightAssistantProjectionMixin", "FlightAssistantScreenSpaceMixin", "FlightAssistantPitchBarsMixin"],
   "injectors": { "defaultRequire": 1 }
 }

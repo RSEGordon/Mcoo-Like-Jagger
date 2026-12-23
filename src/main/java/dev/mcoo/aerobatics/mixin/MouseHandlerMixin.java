@@ -14,8 +14,7 @@ abstract class MouseHandlerMixin {
     @Shadow private double accumulatedDX;
     @Shadow private double accumulatedDY;
 
-    // Leave vanilla yaw intact. The aircraft's look pitch is relative to the nose,
-    // independent of the player's stored pitch and its +/-90 degree stops.
+    // During aircraft free look both deltas belong to the camera, never the player.
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
     private void aerobatics$turn(double elapsed, CallbackInfo callback) {
         if (AerobaticsClient.capture(accumulatedDX, accumulatedDY)) {

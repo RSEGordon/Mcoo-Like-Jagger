@@ -395,7 +395,7 @@ final class BodyFlightCheck {
             Probe.mouse(0, 200);
         }
         if (t == 61) {
-            checkLook(client, 1, -30, "inverted cockpit Alt");
+            checkLook(client, 1, 0, -30, "inverted mouse cockpit Alt");
             freeLook.setDown(false);
             client.options.invertMouseY().set(false);
         }
@@ -412,17 +412,16 @@ final class BodyFlightCheck {
             Probe.mouse(120, 280);
         }
         if (t == 144) {
-            checkLook(client, 1, 42, "F5 rear Alt down");
-            check(Math.abs(wrapped(client.gameRenderer.mainCamera().yRot()-pose().yaw())) > 5,"Alt yaw");
+            checkLook(client, 1, 18, 42, "F5 rear Alt down and right");
             client.options.setCameraType(CameraType.FIRST_PERSON);
             Probe.mouse(0, -480);
         }
         if (t == 149) {
-            checkLook(client, 1, -30, "cockpit Alt up");
+            checkLook(client, 1, 18, -30, "cockpit Alt up");
             client.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
         }
         if (t == 153) {
-            checkLook(client, -1, -30, "F5 front Alt mirrored");
+            checkLook(client, -1, 18, -30, "F5 front Alt mirrored");
             check(Math.abs(pose().pitch()-originalPitch)<1.5, "Alt does not pitch aircraft");
             check(Math.abs(client.player.getXRot()-42)<.2, "Alt preserves player head pitch");
             freeLook.setDown(false);
@@ -497,10 +496,62 @@ final class BodyFlightCheck {
         check(Math.abs(error) < 2, detail + ", yaw error=" + error);
     }
 
-    private static void checkLook(Minecraft client, int mirror, float offset, String detail) {
-        double view = client.gameRenderer.mainCamera().forwardVector().y();
-        double expected = -mirror * Math.sin(Math.toRadians(pose().pitch() + offset));
-        check(Math.abs(view-expected)<.06, detail+" vertical="+view+" expected="+expected+" body="+pose().pitch());
+    private static void checkLook(Minecraft client, int mirror, float yaw, float pitch, String detail) {
+        var a = pose();
+        Vec3 nose = forward(a), left = right(a), top = nose.cross(left);
+        double h = Math.toRadians(yaw), v = Math.toRadians(pitch);
+        Vec3 expected = nose.scale(Math.cos(h)*Math.cos(v)).subtract(left.scale(Math.sin(h)*Math.cos(v)))
+                .subtract(top.scale(Math.sin(v))).scale(mirror);
+        double dot = new Vec3(client.gameRenderer.mainCamera().forwardVector()).dot(expected);
+        check(dot > .998, detail+" dot="+dot+" roll="+a.roll()+" pitch="+a.pitch());
+    }
+
+    private static int lookStart = -1, bankStage;
+    static boolean bankLook(Minecraft client, int t) {
+        if (t == 0) client.player.connection.sendCommand("tp @s 0 120 0 0 0");
+        if (t == 10) setup(client, "airplane");
+        var keys = AerobaticsClient.bindings();
+        keys[4].setDown(t >= 24 && t < 130);
+        if (t < 130) return false;
+        if (t > 400) throw new AssertionError("roll target not reached");
+        var alt = KeyMapping.get("key.flymetothemcoo.free_look");
+        if (lookStart < 0) {
+            boolean roll = Math.abs(pose().roll()) < (bankStage == 0 ? 81 : 169);
+            keys[3].setDown(roll);
+            if (!roll) lookStart = t;
+            return false;
+        }
+        int elapsed = t - lookStart;
+        if (elapsed == 12) {
+            check(Math.abs(Math.abs(pose().roll()) - (bankStage == 0 ? 90 : 180)) < 15, "bank="+pose().roll());
+            client.options.setCameraType(CameraType.FIRST_PERSON);
+            alt.setDown(true);
+            Probe.mouse(0,-200);
+        }
+        if (elapsed == 19) {
+            checkLook(client, 1, 0, -30, "cockpit local up");
+            Probe.mouse(300,200);
+        }
+        if (elapsed == 26) {
+            checkLook(client, 1, 45, 0, "cockpit local right");
+            client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            Probe.mouse(0,200);
+        }
+        if (elapsed == 33) {
+            checkLook(client, 1, 45, 30, "F5 rear combined");
+            client.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        }
+        if (elapsed == 40) {
+            checkLook(client, -1, 45, 30, "F5 front combined");
+            alt.setDown(false);
+            client.options.setCameraType(CameraType.FIRST_PERSON);
+        }
+        if (elapsed == 47) {
+            checkLook(client, 1, 0, 0, "recentered on nose");
+            lookStart = -1;
+            return ++bankStage == 2;
+        }
+        return false;
     }
 
     private static void checkPitch(Minecraft client, int mirror, String detail) {
