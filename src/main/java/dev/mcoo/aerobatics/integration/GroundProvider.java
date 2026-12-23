@@ -100,7 +100,7 @@ public final class GroundProvider implements GroundControlProvider {
         settings.selectCar(owner);
         if (!ready()) {
             telemetry = Telemetry.IDLE;
-            gasKey = brakeKey = steering = 0;
+            gasKey = brakeKey = steering = control.steering = 0;
             camera.suspend();
             sink.set(0, 0, false, false);
             return true;
@@ -114,7 +114,7 @@ public final class GroundProvider implements GroundControlProvider {
         gasKey = padDrive || s && !w ? 0 : PilotAxes.step(gasKey, w ? 1 : 0, w, .2f);
         brakeKey = foot || padDrive || w && !s ? 0 : PilotAxes.step(brakeKey, s ? 1 : 0, s, .34f);
         float slip = ctx.forwardSpeedMps() > 2 && Float.isFinite(ctx.driftAngleDeg()) ? ctx.driftAngleDeg() : 0;
-        steering = padTurn ? 0 : PilotAxes.roadSteer(steering, a, d, slip, settings.counterAssist);
+        steering = padTurn ? 0 : PilotAxes.roadSteer(steering, a, d, slip);
         float gas = padDrive ? p.drive() : gasKey;
         float pressure = foot ? 1 : padDrive ? p.reverse() : brakeKey;
         float steer = padTurn ? RoadControl.stick(stick,settings.groundCurve,slip,ctx.forwardSpeedMps()) : steering;

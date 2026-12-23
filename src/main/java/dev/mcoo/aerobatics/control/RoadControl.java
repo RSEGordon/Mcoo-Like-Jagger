@@ -2,6 +2,7 @@ package dev.mcoo.aerobatics.control;
 
 import dev.mcoo.aerobatics.config.Settings;
 import dev.mcoo.aerobatics.input.PadInput;
+import dev.mcoo.aerobatics.input.PilotAxes;
 
 /** Per-driver 20 Hz input shaping. All speeds are m/s. */
 public final class RoadControl {
@@ -37,6 +38,7 @@ public final class RoadControl {
     public int gear() { return gear+1; }
 
     public void reset() {
+        steering=0;
         initialized=lastUp=lastDown=false;
         gear=shifting=cooldown=0;
         brakeScale=driveScale=1;
@@ -46,6 +48,7 @@ public final class RoadControl {
     public void step(Settings cfg, String profile, float top, float speed, float slip, boolean grounded,
                      float throttle, float brake, float steer, boolean hand, boolean up, boolean down,
                      float wheelSpin, float skid) {
+        float previousSteer = steering;
         gas=throttle; pressure=brake; steering=steer;
         abs=tcs=esc=counter=limiting=false;
         boolean forward=grounded && speed>2 && !hand;
@@ -74,6 +77,15 @@ public final class RoadControl {
                 steering=sign*Math.min(correction,steer*sign+correction);
                 counter=true;
             }
+        }
+
+        // Bound a stick flick or combined assist only while adding opposite lock.
+        // Never delay releasing the correction, including when the driver lifts the stick.
+        if (grounded && speed > 2 && Math.abs(slip) > 8 && steering * slip > 0) {
+            float sign = Math.signum(slip);
+            float before = previousSteer * sign;
+            float limit = before < 0 ? Math.min(0, before + PilotAxes.UNWIND_STEP) : before + PilotAxes.COUNTER_RAMP;
+            steering = sign * Math.min(steering * sign, limit);
         }
 
         Box next=switch(profile) {

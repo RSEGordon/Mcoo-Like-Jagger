@@ -24,13 +24,13 @@ public final class PilotAxes {
                 requested.throttleHeld(), requested.pitchHeld(), requested.rollHeld(), lateral, requested.lateralHeld());
     }
 
-    /** Let a manual catch cross centre without the usual extra tick at zero. */
-    public static float roadSteer(float value, boolean left, boolean right, float slipDeg, boolean assist) {
+    public static final float COUNTER_RAMP = .22f;
+    public static final float UNWIND_STEP = .6f;
+
+    /** Unwind before changing lock. A short correction must not build a full opposite command. */
+    public static float roadSteer(float value, boolean left, boolean right, float slipDeg) {
         int target = Boolean.compare(left, right);
-        if (!assist && target * slipDeg > 8f) {
-            return value + Math.clamp(target - value, -.85f, .85f);
-        }
-        return step(value, target, left || right, .45f);
+        return step(value, target, left || right, target * slipDeg > 8f ? COUNTER_RAMP : .45f);
     }
 
     public void reset() {
@@ -40,7 +40,7 @@ public final class PilotAxes {
     public static float step(float value, float target, boolean held, float ramp) {
         if (target == 0 && held) return 0;
         // Brake before reversing, then accelerate in the new direction on the next tick.
-        if (value * target < 0) return Math.copySign(Math.max(0, Math.abs(value) - .6f), value);
+        if (value * target < 0) return Math.copySign(Math.max(0, Math.abs(value) - UNWIND_STEP), value);
         float step = Math.abs(target) < Math.abs(value) ? .35f : ramp;
         float difference = target - value;
         return Math.abs(difference) <= step ? target : value + Math.copySign(step, difference);

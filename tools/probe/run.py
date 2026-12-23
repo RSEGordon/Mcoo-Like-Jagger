@@ -66,7 +66,7 @@ for profile in sys.argv[1:]:
         fly = template/'mods/flymetothemcoo-26.37.69+26.2.jar'
     surface = profile in ('gravel','sand','gravel_stock','gravel_native','sand_native','gravel_raw','sand_raw')
     spin_only = os.getenv('LAB_SPIN_ONLY') == '1'
-    spin_pr = os.getenv('LAB_SPIN_PR') if profile in ('spin','power_drift','handbrake_drift','pedals','race_hud','wheel_assists','road_pad','drift') else None
+    spin_pr = os.getenv('LAB_SPIN_PR') if profile in ('spin','power_drift','handbrake_drift','pedals','race_hud','wheel_assists','road_pad','drift','countersteer') else None
     if spin_pr:
         fly = Path(spin_pr)
     elif spin_only and profile in ('spin','power_drift','handbrake_drift','pedals'):
@@ -79,7 +79,7 @@ for profile in sys.argv[1:]:
     shutil.copytree(template/'config',game/'config')
     if spin_pr and os.getenv('LAB_DRIFT_SPIN') in ('true', 'false'):
         (game/'config/flymetothemcoo/server.json').write_text(json.dumps({'driftSpin': os.getenv('LAB_DRIFT_SPIN') == 'true'}))
-    if profile in ('pedals','workshop','workshop_awd','spin','power_drift','handbrake_drift','race_hud','wheel_assists') or surface:
+    if profile in ('pedals','workshop','workshop_awd','spin','power_drift','handbrake_drift','race_hud','wheel_assists','countersteer') or surface:
         with zipfile.ZipFile(lab/'deps/public-example-packs.zip') as packs:
             pack_name, = [n for n in packs.namelist() if '野马65' in n]
             vehicle = game/'config/flymetothemcoo/packs'/Path(pack_name).name

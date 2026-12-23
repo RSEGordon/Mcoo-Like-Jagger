@@ -1,14 +1,16 @@
-# Mcoo Like Jagger 3.1.0 · 特技飞行与高级驾驶
+# Mcoo Like Jagger 3.1.1 · 特技飞行与高级驾驶
 
 Minecraft Java 26.2 的 Fabric 客户端附属，支持固定翼、直升机、航天器与地面车辆。Jagger 处理键鼠、手柄、辅助操纵和仪表，FlyMe 负责服务器物理、协议、载具包与燃料规则。
 
-**升级**：用 [3.1.0 正式版](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.0%2B26.2) 的 `mcoo-like-jagger-3.1.0+26.2.jar` 替换客户端 `mods` 中的旧版。无需安装 `-sources.jar`。沿用 `mcoo_like_jagger`、原配置、逐车档案和按键绑定。官方版和旧 PR 版 FlyMe 的调校存储方式仍有区别，见下文。
+**升级**：用 [3.1.1 正式版](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.1%2B26.2) 的 `mcoo-like-jagger-3.1.1+26.2.jar` 替换客户端 `mods` 中的旧版。无需安装 `-sources.jar`。沿用 `mcoo_like_jagger`、原配置、逐车档案和按键绑定。官方版和旧 PR 版 FlyMe 的调校存储方式仍有区别，见下文。
 
 ## 高级驾驶
 
+**3.1.1 反打修正**：漂移时快速切换方向，键盘和手柄会先减小原有转向，再逐渐增加反向舵量。轻点用于收住漂移，按住可继续换向。无需更新 FlyMe。
+
 **[FlyMe PR #12](https://github.com/McooServers/FlyMetotheMcoo/pull/12) / API 1.10 测试版**：双端安装支持四轮反馈的 FlyMe，使用声明驱动布局的车辆，开启高级驾驶并选择「日常」即可启用 ABS 和 TCS。TCS 在驱动轮空转时收油，ABS 在制动打滑时调低制动输入，独立脚刹通过比例踏板通道减压。手刹不触发 ABS。服务端根据轮胎受力估算滑移率；无有效接地数据时两项辅助暂停，仪表隐藏对应灯。收到服务端失控标记时按该标记断连击，旧服沿用下方的角度判断。`driftSpin` 只控制失控物理，使用 ABS/TCS 无需开启它。
 
-**3.1.0 / FlyMe 26.70.137+26.2（API 1.9）**：在 V → Mcoo Like Jagger → 地面 → 快速设置开启高级驾驶及联动编辑器，然后点击机库仓库的改装图标。按住 Shift 点击可临时进入原生工坊进行导入导出。航空器继续走原生工坊。
+**3.1.x / FlyMe 26.70.137+26.2（API 1.9）**：在 V → Mcoo Like Jagger → 地面 → 快速设置开启高级驾驶及联动编辑器，然后点击机库仓库的改装图标。按住 Shift 点击可临时进入原生工坊进行导入导出。航空器继续走原生工坊。
 
 联动编辑器按车包能力提供最多 29 项地面调校：
 
@@ -60,7 +62,7 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 
 | 位置 | 所需文件 |
 | --- | --- |
-| 客户端 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0（回放使用 0.161.0）、FlyMe ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.1.0 |
+| 客户端 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0（回放使用 0.161.0）、FlyMe ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.1.1 |
 | 多人服务器 | 安装兼容客户端的 FlyMe、依赖和载具包。Jagger 只装客户端 |
 | 可选手柄 | 客户端加装 Controlify 4.1.0+mc26.2 和它的 YACL 依赖 |
 | 可选仪表 | 客户端加装 FlightAssistant Continued 和它的依赖。具体联调组合见 TESTING.md |

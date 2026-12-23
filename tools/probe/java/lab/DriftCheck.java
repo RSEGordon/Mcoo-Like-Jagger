@@ -156,6 +156,37 @@ final class DriftCheck {
         return true;
     }
 
+    private static double lastYaw, tapMin, holdTurn;
+    static boolean countersteer(Minecraft mc, int t) {
+        if (t == 0) {
+            var cfg = AerobaticsClient.settings();
+            cfg.groundEnabled = true;
+            cfg.roadEsc = cfg.counterAssist = cfg.roadTcs = false;
+            mc.player.connection.sendCommand("weather clear");
+            mc.player.connection.sendCommand("flymetothemcoo proxy def ford_mustang_65:mustang_65");
+        }
+        if (t < 55) return false;
+        var keys = AerobaticsClient.controls().ground;
+        keys.drive.setDown(t < 310);
+        keys.steerRight.setDown(t >= 160 && t < 200 || t >= 235 && t < 275);
+        keys.steerLeft.setDown(t >= 200 && t < 202 || t >= 275 && t < 305);
+        var car = FlyMeApi.currentGroundStatus().orElseThrow();
+        double yaw = FlyMeApi.currentVehicleAttitude().orElseThrow().yaw();
+        double delta = Mth.wrapDegrees(yaw-lastYaw);
+        lastYaw = yaw;
+        if (t == 200 || t == 275) {
+            System.out.println("[LAB] counter entry " + t + " slip=" + car.driftAngleDeg());
+            if (!car.drifting() || car.driftAngleDeg() < 8) throw new AssertionError("not sliding");
+        }
+        if (t > 200 && t <= 225) tapMin = Math.min(tapMin,delta);
+        if (t == 225 && Math.abs(car.driftAngleDeg()) > 4) throw new AssertionError("tap recovery");
+        if (t > 275 && t <= 305) holdTurn += delta;
+        if (t < 315) return false;
+        System.out.println("[LAB] counter tapMin=" + tapMin + " holdTurn=" + holdTurn);
+        if (tapMin < -.25 || holdTurn > -10) throw new AssertionError("tap snap or blocked transition");
+        return true;
+    }
+
     private static int absTicks, tcsTicks, wheelSamples;
     private static long lastSample = -1;
     static boolean assists(Minecraft mc, int t) {

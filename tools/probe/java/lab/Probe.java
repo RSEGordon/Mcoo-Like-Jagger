@@ -91,6 +91,8 @@ public final class Probe implements ClientModInitializer {
                 if (DriftCheck.spin(mc,t)) stop(mc);
             } else if (PROFILE.equals("power_drift") || PROFILE.equals("handbrake_drift")) {
                 if (DriftCheck.driftEntry(mc,t,PROFILE.equals("handbrake_drift"))) stop(mc);
+            } else if (PROFILE.equals("countersteer")) {
+                if (DriftCheck.countersteer(mc,t)) stop(mc);
             } else if (PROFILE.equals("wheel_assists")) {
                 if (DriftCheck.assists(mc,t)) stop(mc);
             } else if (PROFILE.equals("pedals")) {

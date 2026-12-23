@@ -1,9 +1,13 @@
 package dev.mcoo.aerobatics.control;
 
 import dev.mcoo.aerobatics.config.Settings;
+import dev.mcoo.aerobatics.input.PilotAxes;
 
 public final class RoadControlTest {
     public static void main(String[] args) {
+        for (int sign : new int[]{-1,1}) {
+            for (boolean assist : new boolean[]{true,false}) countersteer(sign, assist);
+        }
         var score=new DriftScore();
         for(int i=0;i<40;i++) score.tick(true,true,80,40);
         assert score.chain()==160 && score.multiplier()==1.5f;
@@ -68,5 +72,30 @@ public final class RoadControlTest {
         assert RoadControl.stick(1,0,20,32)==1;
         assert RoadControl.stick(.4f,0,30,32)>RoadControl.stick(.4f,0,0,32);
         System.out.println("Road assists, missing telemetry, manual shift protection, AT and steering passed");
+    }
+
+    private static void countersteer(int sign, boolean assist) {
+        var cfg = new Settings();
+        cfg.counterAssist = assist;
+        float slip = 25 * sign;
+        float key = -sign;
+        for (int t=0; t<2; t++) {
+            key = PilotAxes.roadSteer(key, sign > 0, sign < 0, slip);
+            assert key * sign <= 0 : "tap crossed centre";
+        }
+        assert key == 0;
+        assert PilotAxes.roadSteer(key, false, false, slip) == 0;
+        var car = new RoadControl();
+        car.step(cfg,"STREET",30,18,0,true,1,0,-sign,false,false,false,-1,-1);
+        for (int t=0; t<8; t++) {
+            car.step(cfg,"STREET",30,18,slip,true,1,0,sign,false,false,false,-1,-1);
+            if (t<2) assert car.steering*sign <= 0 : "stick snapped through centre";
+            if (t==2) assert Math.abs(car.steering) <= .23f;
+        }
+        assert car.steering == sign : "sustained request must reach full lock";
+        car.reset();
+        assert car.steering == 0;
+        car.step(cfg,"STREET",30,18,0,true,1,0,sign,false,false,false,-1,-1);
+        assert car.steering == sign : "straight driving must remain responsive";
     }
 }
