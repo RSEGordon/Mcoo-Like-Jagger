@@ -39,12 +39,11 @@ public final class GroundProvider implements GroundControlProvider {
     public static int gear() { return telemetry().gear(); }
     public static boolean owns(String id) { return active != null && id.equals(active.owner) && ready(); }
 
-    private final float[] slipFeedback=new float[2];
     public static boolean supportsWheels() { return WHEELS; }
     public static boolean wheelsAvailable() {
         var player=Minecraft.getInstance().player;
         return WHEELS && player!=null && player.getVehicle()!=null
-                && PreviewApi.available(player.getVehicle().getId());
+                && FlyMeApi.getGroundWheelTelemetry(player.getVehicle().getId(), 1).isPresent();
     }
     public static boolean supportsTuning() { return HAS_TUNING; }
 
@@ -100,6 +99,8 @@ public final class GroundProvider implements GroundControlProvider {
         settings.selectCar(owner);
         if (!ready()) {
             telemetry = Telemetry.IDLE;
+            control.sampleWheels(Float.NaN,0);
+            control.footBrake(false, 0);
             gasKey = brakeKey = steering = control.steering = 0;
             camera.suspend();
             sink.set(0, 0, false, false);
@@ -115,18 +116,14 @@ public final class GroundProvider implements GroundControlProvider {
         brakeKey = foot || padDrive || w && !s ? 0 : PilotAxes.step(brakeKey, s ? 1 : 0, s, .34f);
         float slip = ctx.forwardSpeedMps() > 2 && Float.isFinite(ctx.driftAngleDeg()) ? ctx.driftAngleDeg() : 0;
         steering = padTurn ? 0 : PilotAxes.roadSteer(steering, a, d, slip);
-        float gas = padDrive ? p.drive() : gasKey;
-        float pressure = foot ? 1 : padDrive ? p.reverse() : brakeKey;
+        float footPressure = control.footBrake(foot, ctx.forwardSpeedMps());
+        boolean movingFoot = foot && Math.abs(ctx.forwardSpeedMps()) >= 1.2f;
+        float gas = movingFoot ? 0 : padDrive ? p.drive() : gasKey;
+        float pressure = foot ? footPressure : padDrive ? p.reverse() : brakeKey;
         float steer = padTurn ? RoadControl.stick(stick,settings.groundCurve,slip,ctx.forwardSpeedMps()) : steering;
         boolean hand = keys.handbrake.isDown() || p != null && p.handbrake();
-        float spin=-1, skid=-1;
-        Boolean serverSpin = null;
-        if (WHEELS) {
-            var vehicle=Minecraft.getInstance().player.getVehicle();
-            slipFeedback[0]=slipFeedback[1]=-1;
-            if(vehicle!=null) serverSpin=PreviewApi.readSlip(vehicle.getId(),slipFeedback);
-            spin=slipFeedback[0]; skid=slipFeedback[1];
-        }
+        var vehicle = Minecraft.getInstance().player.getVehicle();
+        var feedback = WHEELS && vehicle != null ? WheelFeedback.read(vehicle.getId()) : WheelFeedback.NONE;
         var params=FlyMeApi.currentGroundParams().orElse(null);
         float top=params==null ? 0 : params.maxForwardSpeed();
         // Official builds send the effective, already tuned limit.
@@ -134,8 +131,13 @@ public final class GroundProvider implements GroundControlProvider {
             var b=params.tuningBounds();
             top=Math.min(80,top*(1+.22f*Math.clamp((float)settings.groundGear,b.gearMin(),b.gearMax())));
         }
+        var status = Boolean.TRUE.equals(feedback.serverSpin()) ? FlyMeApi.currentGroundStatus().orElse(null) : null;
+        if (status!=null && params!=null && owner.equals(status.instanceId()) && owner.equals(params.instanceId()))
+            control.sampleWheels(status.wheelSpinDeg(),params.wheelRadius());
+        else control.sampleWheels(Float.NaN,0);
         control.step(settings,ctx.groundProfile(),top,ctx.forwardSpeedMps(),slip,ctx.onGround(),
-                gas,pressure,steer,hand,keys.shiftUp.isDown() || p!=null && p.up(),keys.shiftDown.isDown() || p!=null && p.down(),spin,skid);
+                gas,pressure,steer,hand,keys.shiftUp.isDown() || p!=null && p.up(),keys.shiftDown.isDown() || p!=null && p.down(),
+                feedback.spin(),feedback.skid(),Boolean.TRUE.equals(feedback.serverSpin()));
         int currentGear=ctx.reversing() ? -1 : control.rpm==0 ? 0 : control.gear();
         int redline=control.redline();
         int rpm=control.rpm;
@@ -148,12 +150,11 @@ public final class GroundProvider implements GroundControlProvider {
         // requires positive throttle + brake=true and zero analog pedal pressure.
         boolean overlap = !foot && gas > .05f && pressure > .05f;
         boolean fallback = overlap && (!HAS_PEDALS || !sink.setBrakePressure(pressure));
-        // A boolean foot brake overrides analog pressure on the server. Keep the digital
-        // launch path, but release the boolean while ABS is modulating a moving car.
-        boolean modulated = foot && control.abs && HAS_PEDALS && sink.setBrakePressure(pressure);
+        // The boolean pedal overrides analog pressure. Only use it for launch and legacy fallback.
+        boolean modulated = movingFoot && HAS_PEDALS && sink.setBrakePressure(pressure);
         boolean absApplied = control.abs && (foot ? modulated : !fallback);
         int interventions=(absApplied?1:0)|(control.tcs?2:0)|(control.esc?4:0)|(control.counter?8:0);
-        telemetry = new Telemetry(currentGear, rpm, redline, interventions, serverSpin, skid >= 0);
+        telemetry = new Telemetry(currentGear, rpm, redline, interventions, feedback.serverSpin(), feedback.skid() >= 0);
         float throttle = fallback ? 0 : foot || gas > .05f ? gas : -pressure;
         camera.update(ctx, settings, p, slip);
         if (HAS_TUNING) {

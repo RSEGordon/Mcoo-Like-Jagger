@@ -46,6 +46,11 @@ for name in ['hiore-26.53.62+26.2.jar',fabric_jar]:
     if (mods/name).exists() and mods.resolve() != deps.resolve():
         stage(mods/name,deps)
     stage(deps/name,game/'mods')
+for source in (mods, version/'mods'):
+    gui = source/'hiore-26.56.79+26.2.jar'
+    if gui.is_file() and source.resolve() != deps.resolve():
+        stage(gui, deps)
+        break
 pad = sandbox/'pad'
 pad.mkdir(exist_ok=True)
 for source in (mods,version/'mods',pad):
@@ -61,7 +66,7 @@ for source in (mods,version/'mods',pad):
 else:
     raise FileNotFoundError('Controlify 4.1.0+mc26.2 required at compile time only')
 # Compile the main and preview bridges separately. Never install both hosts together.
-for fly_version in ('26.70.137+26.2', '26.69.135+26.2'):
+for fly_version in ('26.76.147+26.2', '26.69.135+26.2'):
     api = f'flymetothemcoo-api-{fly_version}.jar'
     host = f'flymetothemcoo-{fly_version}'
     candidates = [mods/(host+suffix) for suffix in ('.jar', '-standalone.jar')]

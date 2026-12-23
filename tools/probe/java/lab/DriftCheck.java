@@ -156,6 +156,45 @@ final class DriftCheck {
         return true;
     }
 
+    private static double entryYaw, entryX, entryZ;
+    private static int frontLockTicks;
+    static boolean brakeTurn(Minecraft mc, int t, String profile) {
+        if (t == 0) {
+            var cfg = AerobaticsClient.settings();
+            cfg.groundEnabled = cfg.roadAbs = true;
+            cfg.roadTcs = cfg.roadEsc = cfg.counterAssist = false;
+            mc.player.connection.sendCommand("weather clear");
+            mc.player.connection.sendCommand("flymetothemcoo proxy def ford_mustang_65:mustang_65");
+        }
+        if (t < 55) return false;
+        var keys = AerobaticsClient.controls().ground;
+        keys.drive.setDown(t < 160 || profile.equals("turn_power"));
+        keys.steerRight.setDown(t >= 160);
+        keys.footbrake.setDown(t >= 160 && profile.equals("turn_foot"));
+        keys.reverse.setDown(t >= 160 && profile.equals("turn_s"));
+        if (t < 160) return false;
+        var car = FlyMeApi.currentGroundStatus().orElseThrow();
+        var pose = FlyMeApi.currentVehicleAttitude().orElseThrow();
+        if (t == 160) {
+            entrySpeed = car.forwardSpeedMps();
+            entryYaw = pose.yaw(); entryX = pose.x(); entryZ = pose.z();
+            if (entrySpeed < 25) throw new AssertionError("entry speed=" + entrySpeed);
+        }
+        var wheels = FlyMeApi.getGroundWheelTelemetry(mc.player.getVehicle().getId(), 1).orElseThrow().wheels();
+        if (wheels.get(0).locked() || wheels.get(1).locked()) frontLockTicks++;
+        if ((GroundProvider.interventions() & 1) != 0) absTicks++;
+        if (car.handbraking() || car.reversing()) throw new AssertionError("unexpected handbrake or reverse");
+        if (t < 176) return false;
+        double yaw = Mth.wrapDegrees(pose.yaw() - entryYaw);
+        double chord = Math.hypot(pose.x() - entryX, pose.z() - entryZ);
+        System.out.println("[LAB] " + profile + " speed=" + entrySpeed + "->" + car.forwardSpeedMps()
+                + " yaw=" + yaw + " chord=" + chord + " frontLock=" + frontLockTicks + " ABS=" + absTicks);
+        if (yaw < 15 || chord < 8) throw new AssertionError("turn-in too weak");
+        if ((profile.equals("turn_foot") || profile.equals("turn_s")) && car.forwardSpeedMps() > entrySpeed-3)
+            throw new AssertionError("braking ineffective");
+        return true;
+    }
+
     private static double lastYaw, tapMin, holdTurn;
     static boolean countersteer(Minecraft mc, int t) {
         if (t == 0) {
@@ -215,8 +254,9 @@ final class DriftCheck {
             lastSample = frame.physicsTick();
         }
         int flags = GroundProvider.interventions();
-        if ((flags & 1) != 0 && t > 215) absTicks++;
-        if ((flags & 2) != 0 && t < 215) tcsTicks++;
+        if ((flags & 1) != 0 && t > 215 && ++absTicks == 6) Probe.shot(mc);
+        if ((flags & 2) != 0 && t < 215 && ++tcsTicks == 6) Probe.shot(mc);
+        if (t == 320) Probe.shot(mc);
         if (t % 20 == 0) System.out.println("[LAB] tyres " + t + " v=" + car.forwardSpeedMps()
                 + " frames=" + wheelSamples + " abs=" + absTicks + " tcs=" + tcsTicks);
         if (car.reversing() || car.handbraking()) throw new AssertionError("wrong brake channel");
@@ -229,7 +269,15 @@ final class DriftCheck {
         }
         if (t < 365) return false;
         if (frame != null || GroundProvider.interventions() != 0) throw new AssertionError("stale wheel frame");
-        return true;
+        if (AerobaticsClient.driving()) throw new AssertionError("HUD took control of native driving");
+        KeyMapping.get("key.flymetothemcoo.pitch_down").setDown(t < 415);
+        if (t == 410) {
+            if (car.forwardSpeedMps() < 2) throw new AssertionError("native throttle not working");
+            Probe.shot(mc);
+        }
+        if (t == 420) cfg.racingHud = false;
+        if (t == 430) Probe.shot(mc);
+        return t >= 440;
     }
 
     static boolean pedals(Minecraft mc, int t) {

@@ -31,6 +31,32 @@ public final class RoadControl {
     private int gear, shifting, cooldown;
     private boolean lastUp, lastDown, initialized, manual;
     private float brakeScale=1, driveScale=1, previousSlip;
+    private float footPressure;
+    // FlyMe publishes one accumulated wheel angle, not four shaft speeds.
+    // Average over two 10 Hz frames. Only use this proxy with confirmed drive slip.
+    private final float[] angles = new float[4];
+    private int angleSamples, angleIndex;
+    private float rimSpeed;
+    private boolean slippingRpm;
+
+    public void sampleWheels(float degrees, float radius) {
+        if (!Float.isFinite(degrees) || !Float.isFinite(radius) || radius <= 0) {
+            angleSamples=angleIndex=0;
+            rimSpeed=0;
+            return;
+        }
+        if (angleSamples == angles.length) {
+            rimSpeed=(float)(Math.toRadians(degrees-angles[angleIndex])*radius*20/angles.length);
+        } else angleSamples++;
+        angles[angleIndex]=degrees;
+        angleIndex=(angleIndex+1)%angles.length;
+    }
+
+    /** Four ticks to full pressure while moving; keep FlyMe's digital launch gesture at rest. */
+    public float footBrake(boolean pressed, float speed) {
+        footPressure = !pressed ? 0 : Math.abs(speed) < 1.2f ? 1 : Math.min(1, footPressure + .25f);
+        return footPressure;
+    }
     public float gas, pressure, steering;
     public boolean abs, tcs, esc, counter, limiting;
     public int rpm;
@@ -38,6 +64,10 @@ public final class RoadControl {
     public int gear() { return gear+1; }
 
     public void reset() {
+        rpm=0;
+        slippingRpm=false;
+        sampleWheels(Float.NaN,0);
+        footPressure=0;
         steering=0;
         initialized=lastUp=lastDown=false;
         gear=shifting=cooldown=0;
@@ -48,6 +78,12 @@ public final class RoadControl {
     public void step(Settings cfg, String profile, float top, float speed, float slip, boolean grounded,
                      float throttle, float brake, float steer, boolean hand, boolean up, boolean down,
                      float wheelSpin, float skid) {
+        step(cfg, profile, top, speed, slip, grounded, throttle, brake, steer, hand, up, down, wheelSpin, skid, false);
+    }
+
+    public void step(Settings cfg, String profile, float top, float speed, float slip, boolean grounded,
+                     float throttle, float brake, float steer, boolean hand, boolean up, boolean down,
+                     float wheelSpin, float skid, boolean spinning) {
         float previousSteer = steering;
         gas=throttle; pressure=brake; steering=steer;
         abs=tcs=esc=counter=limiting=false;
@@ -59,7 +95,8 @@ public final class RoadControl {
             pressure*=brakeScale;
             abs=brakeScale<1;
         } else brakeScale=1;
-        if (cfg.roadTcs && grounded && speed>=0 && !hand && throttle>.05f && wheelSpin>=0) {
+        // A spun car can be sliding backwards while its driven tyres spin forwards.
+        if (cfg.roadTcs && grounded && (speed>=0 || spinning) && !hand && throttle>.05f && wheelSpin>=0) {
             driveScale=wheelSpin>.16f ? Math.max(.22f,driveScale-.22f) : Math.min(1,driveScale+.055f);
             gas*=driveScale;
             tcs=driveScale<1;
@@ -95,28 +132,38 @@ public final class RoadControl {
             case "RACE" -> Box.RACE;
             default -> Box.STREET;
         };
-        if (!(top>0) || !Float.isFinite(top)) { rpm=0; return; }
+        if (!(top>0) || !Float.isFinite(top)) { rpm=0; slippingRpm=false; return; }
         float fraction=Math.max(0,speed)/top;
+        boolean powered=grounded && gas>.05f && brake<=.05f;
+        boolean freeRev=powered && hand && skid>.5f && (spinning || Math.abs(slip)>5);
+        boolean wheelspin=powered && !hand && spinning && wheelSpin>.05f;
+        boolean detached=freeRev || wheelspin || (powered && spinning && skid>.5f);
+        // Do not interpret the locked axle or the first samples after release
+        // as an instant downshift. Negative travel during a spin is not reverse.
+        boolean haveRim=wheelspin && rimSpeed>0 && rimSpeed<=top+25;
+        float driveFraction=haveRim ? Math.max(fraction,rimSpeed/top) : fraction;
         if (!initialized || box!=next || manual!=cfg.manualGears) {
+            rpm=0;
+            slippingRpm=false;
             box=next;
             manual=cfg.manualGears;
             cooldown=shifting=0;
             gear=0;
-            while(gear+1<box.limits.length && fraction>box.limits[gear]*.94f) gear++;
+            while(gear+1<box.limits.length && driveFraction>box.limits[gear]*.94f) gear++;
             initialized=true;
         }
         boolean changeUp=up && !lastUp && !down, changeDown=down && !lastDown && !up;
         lastUp=up; lastDown=down;
         if (cooldown>0) cooldown--;
-        if (speed<-.3f || (!cfg.manualGears && speed<.5f)) gear=0;
+        if (!spinning && (speed<-.3f || (!cfg.manualGears && speed<.5f))) gear=0;
         int target=gear;
         if (cfg.manualGears && shifting==0 && speed>=-.3f) {
             if (changeUp && gear+1<box.limits.length) target++;
             if (changeDown && gear>0 && fraction<=box.limits[gear-1]) target--;
         } else if (!cfg.manualGears && cooldown==0 && grounded && !hand && Math.abs(slip)<12
                 && !(throttle>.05f && brake>.05f)) {
-            if (gear+1<box.limits.length && fraction>=box.limits[gear]*(.76f+.19f*throttle)) target++;
-            else if (gear>0 && fraction<box.limits[gear-1]*(throttle>.85f?.72f:.56f)) target--;
+            if (gear+1<box.limits.length && driveFraction>=box.limits[gear]*(.76f+.19f*throttle)) target++;
+            else if (gear>0 && !detached && driveFraction<box.limits[gear-1]*(throttle>.85f?.72f:.56f)) target--;
         }
         if (gear!=target) {
             // Keep power on automatic downshifts so a slowing vehicle on sand
@@ -126,13 +173,31 @@ public final class RoadControl {
             cooldown=box.delay+4;
         }
         float ratio=fraction/box.limits[gear];
-        rpm=Math.max(900,Math.round(Math.min(1,ratio)*box.redline));
-        if (shifting>0) {
+        // A simulated AT cut must not cancel an actual powered slide. The driver
+        // and traction control still own torque, and manual cuts remain intentional.
+        if (spinning && !manual) {
+            shifting=0;
+        } else if (shifting>0) {
             shifting--;
             if (!hand && brake<=.05f) gas=0;
         } else if (speed>=0 && !hand && gear+1<box.limits.length && ratio>=1 && gas>0) {
             limiting=true;
             gas=0;
         }
+        // Estimate engine revs separately from the road-speed limiter. With a
+        // locked axle under power the clutch can slip while the engine revs.
+        int rolling=Math.max(900,Math.round(Math.min(1,ratio)*box.redline));
+        int requested=rolling;
+        if (detached && gas>0) {
+            int unloaded=900+Math.round((box.redline-900)*gas);
+            int coupled=haveRim ? Math.round(box.redline*Math.min(1,driveFraction/box.limits[gear])) : unloaded;
+            requested=Math.max(rolling,Math.min(unloaded,coupled));
+        }
+        if (rpm>0 && (detached || slippingRpm)) {
+            int delta=requested-rpm;
+            rpm+=Math.clamp(delta,-box.redline/16,box.redline/10);
+        } else rpm=requested;
+        slippingRpm=detached || rpm!=rolling;
+        rimSpeed=0;
     }
 }

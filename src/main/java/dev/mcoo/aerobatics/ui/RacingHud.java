@@ -23,14 +23,15 @@ public final class RacingHud {
     private static final Component LIMIT = Component.translatable("mcoo_like_jagger.ui.slide_limit");
     private static final Component SPIN = Component.translatable("mcoo_like_jagger.ui.spin_out");
     private String owner;
-    private boolean hidden,failed;
+    private boolean hidden,failed,advanced;
     private GroundVehicleStatus ground;
     private VehicleStatus vehicle;
     private String fuel,health,chain,award,total,multiplier,angle,gear;
     private static final String[] AIDS={"ABS","TCS","ESC","CS"};
     private float needle;
-    private int interventions;
-    private String revs;
+    private int lamps, lit, waiting;
+    private final int[] hold = new int[2];
+    private String readout, mode;
     private float displaySpeed;
 
     private void visible(boolean active) {
@@ -41,6 +42,8 @@ public final class RacingHud {
     public void clear() {
         visible(false);
         owner=null;
+        advanced=false;
+        lamps=lit=waiting=hold[0]=hold[1]=0;
         needle=0;
         score.reset();
         slide.reset();
@@ -51,7 +54,7 @@ public final class RacingHud {
 
     public void tick(Minecraft client) {
         var cfg=AerobaticsClient.settings();
-        if (failed || !cfg.racingHud || !cfg.groundEnabled || client.player==null || !client.player.isPassenger()) {
+        if (failed || !cfg.racingHud || client.player==null || !client.player.isPassenger()) {
             clear();
             return;
         }
@@ -61,29 +64,55 @@ public final class RacingHud {
         }
         var g=FlyMeApi.currentGroundStatus().orElse(null);
         var v=FlyMeApi.currentVehicleStatus().orElse(null);
-        if (g==null || v==null || !g.instanceId().equals(v.instanceId()) || !GroundProvider.owns(g.instanceId())
+        if (g==null || v==null || !g.instanceId().equals(v.instanceId())
                 || !Float.isFinite(g.speedKmh())) {
             clear();
             return;
         }
-        if (!g.instanceId().equals(owner)) clear();
+        // currentGroundStatus is pilot-only. Reading it in native mode needs no input lease.
+        boolean controlled = cfg.groundEnabled && GroundProvider.owns(g.instanceId());
+        if (!g.instanceId().equals(owner) || advanced != controlled) clear();
+        advanced = controlled;
         ground=g;
         vehicle=v;
         owner=g.instanceId();
         visible(!client.gui.hud.isHidden());
-        var telemetry = GroundProvider.telemetry();
-        interventions = telemetry.interventions();
-        int rpm = telemetry.rpm();
-        needle=Math.clamp((float)rpm/Math.max(1,telemetry.redline()),0,1);
-        revs=(rpm+25)/50*50+" RPM";
         var pose=FlyMeApi.currentVehicleAttitude().orElse(null);
         displaySpeed=pose!=null && owner.equals(pose.instanceId())
                 ? (float)(Math.hypot(pose.velocityX(),pose.velocityZ())*72) : g.speedKmh();
-        int selected=telemetry.gear();
-        gear=g.reversing() || selected<0 ? "R" : selected>0 ? Integer.toString(selected) : g.speedKmh()<.36f ? "N":"D";
         fuel=percent(v.fuelRatio());
         health=percent(v.healthRatio());
         angle=g.drifting() && Float.isFinite(g.driftAngleDeg()) ? Math.round(Math.abs(g.driftAngleDeg()))+"°":"--";
+        if (!advanced) {
+            var params = FlyMeApi.currentGroundParams().orElse(null);
+            float max = params == null || !owner.equals(params.instanceId()) ? 0
+                    : (g.reversing() ? params.maxReverseSpeed() : params.maxForwardSpeed()) * 3.6f;
+            boolean known = Float.isFinite(max) && max > 0;
+            needle = known ? Math.clamp(displaySpeed/max, 0, 1) : 0;
+            readout = known ? "MAX " + Math.round(max) : "";
+            mode = "SPEED";
+            gear = g.reversing() ? "R" : displaySpeed < .36f ? "N" : "D";
+            return;
+        }
+        var telemetry = GroundProvider.telemetry();
+        int rpm = telemetry.rpm();
+        needle=Math.clamp((float)rpm/Math.max(1,telemetry.redline()),0,1);
+        readout=(rpm+25)/50*50+" RPM";
+        mode=cfg.manualGears ? "MT" : "AT";
+        int selected=telemetry.gear();
+        gear=g.reversing() || selected<0 ? "R" : selected>0 ? Integer.toString(selected) : g.speedKmh()<.36f ? "N":"D";
+        lamps=(cfg.roadAbs?1:0)|(cfg.roadTcs?2:0)|(cfg.roadEsc?4:0)|(cfg.counterAssist?8:0);
+        if (!GroundProvider.supportsWheels()) lamps &= ~3;
+        waiting=telemetry.wheelFrame() ? 0 : lamps & 3;
+        lit=telemetry.interventions() & lamps;
+        // Latch short pulses for a quarter second. Never feed this display state back to the pedals.
+        for (int i=0; i<hold.length; i++) {
+            int bit=1<<i;
+            if ((lamps & bit)==0 || (waiting & bit)!=0) hold[i]=0;
+            else if ((lit & bit)!=0) hold[i]=5;
+            else if (hold[i]>0) hold[i]--;
+            if (hold[i]>0) lit |= bit;
+        }
         motion = slide.update(g.onGround(), g.reversing(), displaySpeed / 3.6, g.forwardSpeedMps(), g.driftAngleDeg(), telemetry.serverSpin());
         if (motion == SlideMonitor.State.SPIN) score.breakChain();
         else score.tick(g.drifting() && g.forwardSpeedMps()>0 && !g.reversing(),g.onGround(),displaySpeed,g.driftAngleDeg());
@@ -101,7 +130,7 @@ public final class RacingHud {
         if (!hidden || ground==null) return;
         try {
             drawDial(gui);
-            drawScore(gui);
+            if (advanced) drawScore(gui);
         } catch (RuntimeException ex) {
             clear();
             failed=true;
@@ -125,9 +154,8 @@ public final class RacingHud {
                 gui.fill(44,-2,62,2,0x800b1626);
                 gui.fill(43,-1,62,1,progress>=.75f ? PINK : CYAN);
             } finally { pose.popMatrix(); }
-            var cfg=AerobaticsClient.settings();
-            centered(gui,revs,0,-40,.78f,progress>=.85f ? PINK : WHITE);
-            gui.centeredText(font,cfg.manualGears ? "MT":"AT",0,-28,WHITE);
+            centered(gui,readout,0,-40,.78f,progress>=.85f ? PINK : WHITE);
+            gui.centeredText(font,mode,0,-28,WHITE);
             centered(gui,gear,0,-8,2,WHITE);
             gui.centeredText(font,angle,-32,-4,ground.drifting()?CYAN:WHITE);
             gui.centeredText(font,"KM/H",32,-4,WHITE);
@@ -140,15 +168,14 @@ public final class RacingHud {
             int y=gui.guiWidth()<440 ? -84 : -13;
             chip(gui,left,y,"FUEL",fuel,vehicle.lowFuelAlert()?GOLD:WHITE);
             chip(gui,left,y+14,"DUR",health,vehicle.lowHealthAlert()?PINK:WHITE);
-            int flags=interventions;
-            int enabled=(cfg.roadAbs?1:0)|(cfg.roadTcs?2:0)|(cfg.roadEsc?4:0)|(cfg.counterAssist?8:0);
-            if (!GroundProvider.telemetry().wheelFrame()) enabled &= ~3;
-            int x=-(Integer.bitCount(enabled)-1)*12;
+            int x=-(Integer.bitCount(lamps)-1)*12;
             for(int i=0;i<AIDS.length;i++) {
-                if ((enabled & (1<<i))==0) continue;
-                boolean active=(flags & (1<<i))!=0;
-                gui.fill(x-11,53,x+11,65,active?GOLD:0x90202a34);
-                gui.text(font,AIDS[i],x-font.width(AIDS[i])/2,55,active?0xff2a220b:0xffbcc4cb,false);
+                if ((lamps & (1<<i))==0) continue;
+                boolean active=(lit & (1<<i))!=0;
+                boolean paused=(waiting & (1<<i))!=0;
+                gui.fill(x-11,53,x+11,65,active?GOLD:0xd0101925);
+                gui.text(font,AIDS[i],x-font.width(AIDS[i])/2,55,active?0xff2a220b:paused?0xff88919b:WHITE,false);
+                if (paused) gui.fill(x-9,63,x+9,64,0xff88919b);
                 x+=24;
             }
         } finally { pose.popMatrix(); }

@@ -1,0 +1,153 @@
+package lab;
+
+import dev.flymetothemcoo.api.FlyMeApi;
+import dev.mcoo.aerobatics.AerobaticsClient;
+import dev.mcoo.aerobatics.integration.GroundProvider;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+
+/** Driver's-eye samples from a real integrated server. Inputs take effect after the sample. */
+final class GripReplay {
+    private static final int TURN = 225;
+    private static final StringBuilder log = new StringBuilder(90000).append(
+            "tick,wheel_tick,x,z,yaw,kmh,forward_mps,slip_deg,steer_deg,wheel_deg,ground,reverse,spin,abs,tcs,gas_key,foot_key,s_key,right_key,hand_key,tcs_enabled,fl,fr,rl,rr,lock_bits,contact_bits,left_key,drive_bits,yaw_rate,frame_spin,vx,vz,rpm,gear,redline\n");
+    private static boolean backward, sawSpin;
+    // The legacy differential probes still compile against the 135 wheel record.
+    private static java.lang.reflect.Method yawRate, spinning;
+    private static final int ACTION = 175;
+    private static int crossing = -1, recovery = -1, slipTicks, tcsTicks;
+    private static double lastX, lastZ, distance, actionYaw, actionX, actionZ, recoverySpeed, lastYaw, turn;
+
+    static boolean step(Minecraft mc, int t, String mode) throws Exception {
+        boolean test = mode.startsWith("spin_");
+        boolean fullLock = mode.equals("spin_lock") || mode.equals("spin_power");
+        boolean spin = test || mode.equals("hold") || mode.equals("tcs");
+        var cfg = AerobaticsClient.settings();
+        var conn = mc.player.connection;
+        if (t == 0) {
+            cfg.groundEnabled = cfg.racingHud = true;
+            cfg.roadAbs = !mode.equals("noabs");
+            cfg.roadTcs = cfg.roadEsc = cfg.counterAssist = cfg.manualGears = false;
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            conn.sendCommand("tp @s 0 -60 0 0 0");
+            conn.sendCommand("weather clear");
+            conn.sendCommand("forceload add -176 -16 79 239");
+        }
+        if (t == 60) conn.sendCommand("fill -80 -61 -16 79 -61 111 minecraft:gray_concrete");
+        if (t == 62) conn.sendCommand("fill -80 -61 112 79 -61 239 minecraft:gray_concrete");
+        if (t == 64) conn.sendCommand("fill -176 -61 -16 -81 -61 239 minecraft:gray_concrete");
+        if (t == 75) conn.sendCommand("flymetothemcoo proxy def ford_mustang_65:mustang_65");
+        if (t < 120) return false;
+        int k = t - TURN;
+        var pose = FlyMeApi.currentVehicleAttitude().orElseThrow();
+        var g = FlyMeApi.currentGroundStatus().orElseThrow();
+        var frame = FlyMeApi.getGroundWheelTelemetry(mc.player.getVehicle().getId(),1).orElseThrow();
+        if (yawRate == null) {
+            yawRate = frame.getClass().getMethod("yawRateDegPerSec");
+            spinning = frame.getClass().getMethod("spinning");
+        }
+        var state = GroundProvider.telemetry();
+        if (!AerobaticsClient.driving() || !pose.instanceId().equals(g.instanceId()) || state.serverSpin()==null
+                || !mc.level.getBlockState(BlockPos.containing(pose.x(), -61, pose.z())).is(Blocks.CONCRETE.gray())) {
+            Files.writeString(Path.of("partial.csv"),log);
+            throw new AssertionError("missing control, telemetry or concrete at " + k + " position " + pose.x()+","+pose.z());
+        }
+        if (k==0 && g.forwardSpeedMps()<27) throw new AssertionError("slow entry");
+        if (g.reversing() || g.launchCharge()>.01) throw new AssertionError("reverse or launch at " + k);
+        if (spin && k>5 && g.forwardSpeedMps() < -1) backward = true;
+        sawSpin |= state.serverSpin();
+        if (mode.equals("spin_lock") && (k == 48 || k == 56 || k == 66 || k == 76 || k == 133)) Probe.shot(mc);
+        boolean gas = spin ? mode.equals("tcs") || k<155 || k>=190 : k<0 || mode.equals("power");
+        boolean foot = k>=0 && (mode.equals("foot") || mode.equals("noabs"));
+        boolean s = k>=0 && mode.equals("s");
+        boolean right = k>=0 && !backward, hand = spin && k>=5 && !backward;
+        cfg.roadTcs = mode.equals("tcs") && k>=155;
+        boolean left = false;
+        if (test) {
+            gas = k < ACTION || !mode.equals("spin_hold") && !mode.equals("spin_brake");
+            cfg.roadTcs = mode.equals("spin_tcs") && k >= ACTION;
+            foot = mode.equals("spin_brake") && k >= ACTION;
+            left = mode.equals("spin_left") && k >= ACTION && k < ACTION+25;
+            right |= mode.equals("spin_right") && k >= ACTION && k < ACTION+25;
+            if (fullLock) {
+                right = k >= 0;
+                hand = mode.equals("spin_lock") && k >= 5 && !backward;
+            }
+        }
+        var keys = AerobaticsClient.controls().ground;
+        keys.steerLeft.setDown(left);
+        keys.drive.setDown(gas); keys.steerRight.setDown(right); keys.reverse.setDown(s);
+        keys.footbrake.setDown(foot); keys.handbrake.setDown(hand);
+        log.append(k).append(',').append(frame.physicsTick()).append(',').append(pose.x()).append(',').append(pose.z())
+            .append(',').append(pose.yaw()).append(',').append(Math.hypot(pose.velocityX(),pose.velocityZ())*72)
+            .append(',').append(g.forwardSpeedMps()).append(',').append(g.driftAngleDeg()).append(',').append(g.wheelSteerDeg())
+            .append(',').append(g.wheelSpinDeg()).append(',').append(g.onGround()?1:0).append(',').append(g.reversing()?1:0)
+            .append(',').append(state.serverSpin()?1:0).append(',').append(state.interventions()&1).append(',').append((state.interventions()>>1)&1)
+            .append(',').append(gas?1:0).append(',').append(foot?1:0).append(',').append(s?1:0).append(',').append(right?1:0)
+            .append(',').append(hand?1:0).append(',').append(cfg.roadTcs?1:0);
+        int locks=0, contacts=0, drives=0;
+        float peak=0;
+        for (int i=0; i<4; i++) {
+            var w=frame.wheels().get(i);
+            if (w.driven()) {
+                drives |= 1<<i;
+                peak = Math.max(peak,w.slipRatio());
+            } else if (test && backward && !hand && w.slipRatio()>.05) throw new AssertionError("undriven tyre spin");
+            if (w.locked()) locks |= 1<<i;
+            if (w.grounded()) contacts |= 1<<i;
+            log.append(',').append(w.slipRatio());
+        }
+        if (drives != (mode.equals("spin_fwd") ? 3 : mode.equals("spin_awd") ? 15 : 12))
+            throw new AssertionError("wrong drive bitmask: "+drives);
+        log.append(',').append(locks).append(',').append(contacts).append(',').append(left?1:0).append(',').append(drives)
+            .append(',').append(yawRate.invoke(frame)).append(',').append((boolean) spinning.invoke(frame)?1:0)
+            .append(',').append(pose.velocityX()*20).append(',').append(pose.velocityZ()*20)
+            .append(',').append(state.rpm()).append(',').append(state.gear()).append(',').append(state.redline()).append('\n');
+        if (test) {
+            double heading=Math.toRadians(pose.yaw());
+            if (backward && crossing<0 && g.forwardSpeedMps()>=0) crossing=k;
+            if (crossing>=0 && k>crossing && k<=ACTION) {
+                distance+=(pose.z()-lastZ)*Math.cos(heading)-(pose.x()-lastX)*Math.sin(heading);
+                if (state.serverSpin() && g.forwardSpeedMps()>1 && peak>.2) slipTicks++;
+            }
+            lastX=pose.x(); lastZ=pose.z();
+            if (k==ACTION) { actionYaw=pose.yaw(); actionX=lastX; actionZ=lastZ; }
+            if (k>ACTION) turn+=Math.IEEEremainder(pose.yaw()-lastYaw,360);
+            lastYaw=pose.yaw();
+            if (k>ACTION && recovery<0 && !state.serverSpin()) { recovery=k; recoverySpeed=g.forwardSpeedMps(); }
+            if (k>ACTION && (state.interventions()&2)!=0) tcsTicks++;
+        }
+        if (k < (spin ? 230 : 30)) return false;
+        Files.writeString(Path.of("grip.csv"),log);
+        if (mode.equals("spin_power")) {
+            // Stock Mustang on dry concrete settles into a powered turn without a flick.
+            if (backward || sawSpin || g.forwardSpeedMps()<20) throw new AssertionError("unstable power turn");
+            return true;
+        }
+        if (spin && (!backward || !sawSpin)) throw new AssertionError("missing spin");
+        if (fullLock) {
+            if (peak < .2 || !state.serverSpin()) throw new AssertionError("lost sustained wheelspin");
+            return true;
+        }
+        if (test && !mode.equals("spin_reference")) {
+            double side=-(lastX-actionX)*Math.cos(Math.toRadians(actionYaw))-(lastZ-actionZ)*Math.sin(Math.toRadians(actionYaw));
+            System.out.println("[LAB] "+mode+" crossing="+crossing+" projection="+distance+" slipTicks="+slipTicks
+                    +" recovered="+recovery+" speedAtRecovery="+recoverySpeed+" tcs="+tcsTicks+" yaw="+turn+" side="+side+" v="+g.forwardSpeedMps());
+            if (crossing<0 || distance<2 || slipTicks<12) throw new AssertionError("missing powered motion under slip");
+            if (mode.equals("spin_hold") || mode.equals("spin_tcs")) {
+                if (recovery<0 || recoverySpeed<=.5 || mode.equals("spin_tcs") && tcsTicks==0)
+                    throw new AssertionError("no rolling recovery");
+            } else if (mode.equals("spin_brake")) {
+                if (state.serverSpin() || Math.abs(g.forwardSpeedMps())>.2) throw new AssertionError("failed to brake");
+            } else if (mode.equals("spin_left") || mode.equals("spin_right")) {
+                int sign=mode.equals("spin_left") ? -1 : 1;
+                if (turn*sign<4 || side*sign<.2) throw new AssertionError("steering had no effect on path");
+            } else if (g.forwardSpeedMps()<2 || !state.serverSpin() || peak<.2) throw new AssertionError("lost power or slip");
+        }
+        return true;
+    }
+}

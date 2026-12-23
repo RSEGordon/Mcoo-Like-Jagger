@@ -1,14 +1,16 @@
-# Mcoo Like Jagger 3.1.3 · 特技飞行与高级驾驶
+# Mcoo Like Jagger 3.1.6 · 特技飞行与高级驾驶
+
+3.1.6 修正失控倒滑时自动挡直接退到一挡、转速降到 900 RPM 的问题。持续给油且服务端报告驱动轮空转时，仪表结合油门、轮胎滑移和最近四拍的共享轮转角估算发动机转速。拉手刹锁轮时单独模拟发动机空转。显示值不能当成逐轮实测转速。抓地力仍由 FlyMe 服务端计算。
 
 Minecraft Java 26.2 的 Fabric 客户端附属，支持固定翼、直升机、航天器与地面车辆。Jagger 处理键鼠、手柄、辅助操纵和仪表，FlyMe 负责服务器物理、协议、载具包与燃料规则。
 
-**升级**：用 [3.1.3 正式版](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.3%2B26.2) 的 `mcoo-like-jagger-3.1.3+26.2.jar` 替换客户端 `mods` 中的旧版。无需安装 `-sources.jar`。沿用 `mcoo_like_jagger`、原配置、逐车档案和按键绑定。官方版和旧 PR 版 FlyMe 的调校存储方式仍有区别，见下文。
+**升级**：用 [Releases](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases) 中的 `mcoo-like-jagger-<版本>+26.2.jar` 替换客户端 `mods` 中的旧版。无需安装 `-sources.jar`。沿用 `mcoo_like_jagger`、原配置、逐车档案和按键绑定。官方版和旧 PR 版 FlyMe 的调校存储方式仍有区别，见下文。
 
 ## 高级驾驶
 
 **3.1.1 反打修正**：漂移时快速切换方向，键盘和手柄会先减小原有转向，再逐渐增加反向舵量。轻点用于收住漂移，按住可继续换向。无需更新 FlyMe。
 
-**[FlyMe PR #12](https://github.com/McooServers/FlyMetotheMcoo/pull/12) / API 1.10 测试版**：双端安装支持四轮反馈的 FlyMe，使用声明驱动布局的车辆，开启高级驾驶并选择「日常」即可启用 ABS 和 TCS。TCS 在驱动轮空转时收油，ABS 在制动打滑时调低制动输入，独立脚刹通过比例踏板通道减压。手刹不触发 ABS。服务端根据轮胎受力估算滑移率；无有效接地数据时两项辅助暂停，仪表隐藏对应灯。收到服务端失控标记时按该标记断连击，旧服沿用下方的角度判断。`driftSpin` 只控制失控物理，使用 ABS/TCS 无需开启它。
+**3.1.4 起 / [FlyMe 26.76.147+26.2](https://github.com/McooServers/FlyMetotheMcoo/releases/tag/v26.76.147%2B26.2)（API 1.11）**：客户端与服务端都使用支持四轮反馈的 FlyMe，Jagger 只装在客户端。使用声明驱动布局的车辆，开启高级驾驶并选择「日常」即可启用 ABS 和 TCS。TCS 在驱动轮空转时收油，ABS 在制动打滑时降低制动输入，独立脚刹通过比例踏板通道减压。手刹不触发 ABS。没有有效接地数据时两项辅助暂停。服务端报告失控时中断漂移连击；缺少失控标记时沿用角度判断。新版服务端的 `driftSpin` 默认开启，关闭它仍可使用 ABS/TCS。
 
 **3.1.x / FlyMe 26.70.137+26.2（API 1.9）**：在 V → Mcoo Like Jagger → 地面 → 快速设置开启高级驾驶及联动编辑器，然后点击机库仓库的改装图标。按住 Shift 点击可临时进入原生工坊进行导入导出。航空器继续走原生工坊。
 
@@ -31,7 +33,9 @@ Minecraft Java 26.2 的 Fabric 客户端附属，支持固定翼、直升机、�
 
 旧 PR 版 FlyMe 26.69.135+26.2（API 1.11）仍使用召唤按钮上方的本地调校入口和旧车包格式，关闭高级驾驶时入口置灰。两个分支不能仅按版本号大小判断功能。
 
-仪表指针表示 Jagger 按挡位估算的模拟转速，数字表示水平车速。ABS、TCS、ESC、CS（自动反打）开启后灰色待命，介入时点亮，关闭后隐藏。
+**3.1.5 赛车仪表**：在「地面 → 快速设置」中切换，两种驾驶模式共用。普通驾驶沿用 FlyMe 操控，指针表示水平车速占当前方向限速（MAX，km/h）的比例，中间显示 D、N 或 R。高级驾驶接管时指针表示模拟转速，显示模拟挡位、漂移评分和驾驶辅助灯。关闭仪表后恢复 FlyMe 原生面板。
+
+辅助灯开启后白色待命，介入时亮黄，关闭后隐藏。ABS 和 TCS 短暂介入时亮灯至少 0.25 秒；缺少接地反馈时显示灰色下划线。旧版 FlyMe 没有四轮接口时隐藏这两盏灯。辅助开关按车辆保存。
 
 「快速设置」内的赛车仪表开关控制右下角车速表和上方漂移评分。速度按水平速度计算，挡位为 Jagger 模拟挡位。接地前进、漂移状态、至少 25 km/h 且侧滑角为 8° 至不足 75° 时得分。35°–55° 的单位时间基础分最高，20°–55° 累计每两秒提高 0.5 倍，最高 5 倍。停漂 3 秒后结算，换车或退出重置。评分仅保留在客户端。
 
@@ -54,6 +58,10 @@ Minecraft Java 26.2 的 Fabric 客户端附属，支持固定翼、直升机、�
 
 3.1 默认保留旧版空格手刹。地面页的按键区可点击「交换脚刹与手刹键位」，从默认布局切到 FlyMe 1.9 的空格脚刹、左 Shift 手刹。再次点击交换回来。支持弹射的车可在静止时先按住独立脚刹，再给油蓄力，松开脚刹起步。
 
+3.1.5 开发版在行驶中按住独立脚刹时，制动请求用 4 tick 从 25% 增至 100%，松开立即释放；ABS 可进一步调低压力。低速停车和不支持比例踏板的连接保留数字脚刹。
+
+配套 FlyMe 26.76.150 测试分支在前轮未抱死时保留松油及制动转向。失控后松开手刹并持续给油，驱动轮即使空转仍会传递部分牵引力。倒滑时车头方向速度可从负值过零重新变正。前驱、后驱和四驱按车包声明的驱动布局、扭矩分配和各轮路面计算。打方向可以改变行驶路径，收油或 TCS 限扭可在车身仍移动时恢复抓地。失控期间自动换挡不会额外切断油门。多人服需要服务端安装对应物理版本。
+
 W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归零。W 和 S 或 RT 和 LT 同按可同时给油与脚刹，达到路面附着估算的抱死阈值后停止驱动。旧服双踩回退到紧急制动。右摇杆按位置控制观察角，死区 10%，水平最大 150°，竖向最大 65°。
 
 给油入弯可动力起漂，也可短拉手刹起漂。松手刹后保持油门，用反打调整侧滑角。支持弹射的车辆停车后按住手刹和油门可以烧胎。第三人称跟随镜头按侧滑角偏转，按住自由观察键可环顾。手柄动作在 Controlify 中改绑。
@@ -62,7 +70,7 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 
 | 位置 | 所需文件 |
 | --- | --- |
-| 客户端 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0（回放使用 0.161.0）、FlyMe ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.1.3 |
+| 客户端 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0（回放使用 0.161.0）、FlyMe ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.1.4。FlyMe 26.76.147 的机库与工坊要求 HiOre ≥ 26.56.79+26.2 |
 | 多人服务器 | 安装兼容客户端的 FlyMe、依赖和载具包。Jagger 只装客户端 |
 | 可选手柄 | 客户端加装 Controlify 4.1.0+mc26.2 和它的 YACL 依赖 |
 | 可选仪表 | 客户端加装 FlightAssistant Continued 和它的依赖。具体联调组合见 TESTING.md |
@@ -176,13 +184,13 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '.sandbox/gradle'
 .\gradlew.bat --no-daemon --max-workers 2 clean build
 ```
 
-已安装 Gradle 9.9.3 的机器可用 `gradle --offline --no-daemon --max-workers 2 clean build`。输出在 `build/libs`。自包含断言分别在 `controllerTest`、`settingsTest`、`roadTest` 和 `padTest` 执行，另有 `verifyMod` 审核 JAR。没有额外的 JUnit 测试引擎。
+已安装 Gradle 9.9.3 的机器可用 `gradle --offline --no-daemon --max-workers 2 clean build`。输出在 `build/libs`。自包含断言分别在 `controllerTest`、`settingsTest`、`roadTest`、`wheelTest` 和 `padTest` 执行，另有 `verifyMod` 审核 JAR。没有额外的 JUnit 测试引擎。
 
 新工作区需要先准备依赖。将下面文件放到一个目录中，用 Python 3 运行 `python tools/prepare.py "<本机 .minecraft>" "<依赖目录>"`。脚本针对 Windows x64 的 `versions/26.2-Fabric 0.19.3`，提取官方和预览版两套 API。加上 `--test-assets` 可另外复制本地资源并生成测试包。
 
 - `fabric-api-0.159.0+26.2.jar`，编译使用最低版本。玩家已有同一 MC 版本的较新兼容版时可直接保留。
-- `hiore-26.53.62+26.2.jar`，对应 [HiOre 源码](https://github.com/GeminiAlpha-1/HiOre/tree/ad3313970f25fe7c2897e8c5668644582d1822c9)
-- `flymetothemcoo-26.70.137+26.2.jar` 与旧 PR 版 `flymetothemcoo-26.69.135+26.2.jar`，也可提供对应的 `-standalone.jar` 或 `flymetothemcoo-api-<版本>.jar`。两套 API 分开编译，游戏中只装一个 FlyMe。
+- 编译使用 `hiore-26.53.62+26.2.jar`，对应 [HiOre 源码](https://github.com/GeminiAlpha-1/HiOre/tree/ad3313970f25fe7c2897e8c5668644582d1822c9)。新版沙盒回放另需 `hiore-26.56.79+26.2.jar`，放入依赖目录或客户端 mods 中；游戏内仅安装新版。
+- `flymetothemcoo-26.76.147+26.2.jar` 与旧 PR 版 `flymetothemcoo-26.69.135+26.2.jar`，也可提供对应的 `-standalone.jar` 或 `flymetothemcoo-api-<版本>.jar`。两套 API 分开编译，游戏中只装一个 FlyMe。
 - 文件名包含 controlify 和 26.2、内部版本为 `4.1.0+mc26.2` 的 [Controlify](https://github.com/isXander/Controlify) JAR
 
 代码按 GPL-3.0-only 发布。外部组件见 NOTICE。测试复现、运行环境和限制见 TESTING.md。

@@ -1,0 +1,39 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jagger · 逐帧抓地对照</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1190px;padding:28px 4%;font:15px/1.55 'Microsoft YaHei',sans-serif;background:#f3f7f8;color:#123047;font-variant-numeric:tabular-nums}b,small{color:#08766c}h1{margin:5px 0;font-size:clamp(22px,3vw,34px)}p{color:#486177;margin:6px 0 17px}button,select{font:inherit;color:inherit;padding:6px 13px;border:1px solid #c4d3db;background:white;border-radius:6px;cursor:pointer}button:hover{background:#e1f5f3}header,section{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}article{background:white;border-radius:12px;padding:18px 22px;box-shadow:0 2px 8px #2344a008}main{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}h2{font-size:18px;margin:0}svg{display:block;width:100%;margin:8px auto;font-size:12px}input{flex:1;min-width:140px;accent-color:#08766c}strong{font-size:23px}aside{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}aside div{padding:9px 12px;border-radius:5px;background:#eef4f6}aside span{float:right;font-weight:bold}footer{font-size:13px;color:#536a79}output{min-width:135px}em{font-style:normal;background:#ffedbc;padding:2px 6px;color:#774806;border-radius:4px}a{color:#08766c}@media(max-width:740px){main{grid-template-columns:1fr}article{padding:14px}body{padding:18px}}
+</style>
+<small>JAGGER 3.1.5　/　MINECRAFT 26.2　/　MUSTANG 65 · RWD</small>
+<header><h1>逐帧看转向和轮胎滑移</h1><select id="mode" aria-label="测试场景"></select></header>
+<p id="intro"></p>
+<section><button id="prev" aria-label="上一帧">−1</button><input id="tick" type="range" min="0" step="1" aria-label="客户端 tick"><button id="next" aria-label="下一帧">+1</button><output id="time"></output></section>
+<main><article id="a"></article><article id="b"></article></main>
+<footer>拖动滑块或用左右键逐帧查看。图中圆点是当前观测，曲线为整段记录。正滑移表示空转，负滑移表示制动滑移。四轮反馈约 10 Hz，同一轮帧可能连续显示多次。车速是水平速度，沿车头速度为负表示车身向后滑。每个场景单次运行，含客户端插值与输入延迟。</footer>
+<script>
+const runs=__GRIP_DATA__, by=id=>document.getElementById(id), mode=by('mode'), tick=by('tick');
+const names={hold:'失控 · 持续给油后松油',tcs:'失控 · 松油与 TCS 对照',lift:'松油入弯',foot:'独立脚刹 + ABS',s:'S 键 + ABS',noabs:'独立脚刹 · 关闭 ABS',power:'持续给油入弯'};
+for(const [key,name] of Object.entries(names))mode.add(new Option(name,key));
+function graph(d,i,k,max,color,title){
+ const x=n=>34+404*n/(d.length-1),y=v=>108-v*92/max;
+ const coords=d.map((r,j)=>`${x(j)},${y(r[k])}`).join(' ');
+ return `<svg viewBox="0 0 450 130" role="img" aria-label="${title}"><text x="34" y="11" fill="#536a79">${title}</text>
+ ${[0,.5,1].map(f=>`<path d="M34 ${y(f*max)}H438" stroke="#dde6ec"/><text x="29" text-anchor="end" y="${y(f*max)+4}" fill="#54697c">${max*f}</text>`).join('')}
+ <polyline points="${coords}" fill="none" stroke="${color}" stroke-width="2.6"/><path d="M${x(i)} 16V108" stroke="#15344b" stroke-dasharray="3 3"/><circle cx="${x(i)}" cy="${y(d[i][k])}" r="4.5" stroke="white" fill="${color}"/><text x="34" y="124">0 s</text><text x="438" text-anchor="end" y="124">${(d.length-1)/20} s</text></svg>`;
+}
+function render(id,version,key,title,color,spin){
+ const d=runs[version+'-'+key],i=+tick.value,r=d[i],fmt=n=>n.toFixed(1);
+ const buttons=['W','脚刹','S','右转','手刹'].filter((_,j)=>r[13+j]).join(' + ')||'松开';
+ const tyres=['左前','右前','左后','右后'].map((l,j)=>{const n=r[4+j]*100;return `<div>${l} <span style="color:${n>1?'#0a776b':n< -1?'#c34d37':'#456'}">${!(r[8]&(1<<j))?'离地':(r[9]&(1<<j)?'抱死 ':'')+fmt(n)+'%'}</span></div>`}).join('');
+ by(id).innerHTML=`<h2 style="color:${color}">${title}</h2><strong>${fmt(r[0])} km/h</strong>　沿车头 ${fmt(r[1])} m/s<br>车头偏转 ${fmt(r[2])}°　侧滑 ${fmt(r[3])}°
+ ${graph(d,i,0,110,color,'水平车速  /  km/h')}${graph(d,i,2,spin?400:100,color,'车头累计偏转  /  °')}
+ <small>轮胎滑移率　·　轮帧 ${r[18]}</small><aside>${tyres}</aside>输入：${buttons}　${['失控','ABS','TCS'].map((s,j)=>r[10+j]?`<em>${s}</em>`:'').join(' ')}`;
+}
+function draw(){const k=mode.value,comp=k==='tcs',spin=comp||k==='hold';
+ by('time').textContent=`${(+tick.value/20).toFixed(2)} 秒 · ${tick.value} tick`;
+ by('intro').textContent=spin?'0 秒右转，0.25 秒拉手刹。车头方向速度低于 −1 m/s 后松手刹。7.75 秒松油或启用 TCS，松油组 9.5 秒再给油。':'0 秒同时开始右转并切换踏板。右转键持续按住 1.5 秒，ESC、TCS、自动反打关闭。';
+ render('a',comp?'26.76.149':'26.76.147',comp?'hold':k,comp?'26.76.149 · 松油':'26.76.147 · 官方版',comp?'#097d76':'#59758f',spin);
+ render('b','26.76.149',k,comp?'26.76.149 · 开启 TCS':'26.76.149 · 测试版',comp?'#9652b6':'#097d76',spin);
+}
+function change(){tick.max=runs['26.76.149-'+mode.value].length-1;tick.value=mode.value==='hold'?154:mode.value==='tcs'?185:16;draw()}
+mode.onchange=change;tick.oninput=draw;by('prev').onclick=()=>{tick.stepDown();draw()};by('next').onclick=()=>{tick.stepUp();draw()};change();
+</script></html>

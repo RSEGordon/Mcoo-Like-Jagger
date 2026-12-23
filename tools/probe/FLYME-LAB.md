@@ -1,5 +1,62 @@
 # Jagger 3.1 地面实验 · FlyMe 26.70.137
 
+## 26.76.151 满舵失控与横摆惯性
+
+先按下文准备沙箱。用同一 Jagger 客户端和官方野马 65，分别在 150 和 151 的独立实例中跑 `spin_lock`。持续按 W 和右方向，右转后第 5 tick 拉手刹，车头方向速度低于 −1 m/s 时只松手刹。对照组 `spin_power` 不拉手刹，观察原厂车在干地持续给油转弯。原 `spin_drive` 仍然松手刹并回正。为容纳更长的惯性滑行，混凝土测试区向负 X 方向扩展 96 格。
+
+```powershell
+.\tools\probe\compile.ps1
+$env:LAB_SPIN_PR = (Resolve-Path '<150 standalone JAR>').Path
+python -X utf8 tools/probe/regression.py spin_lock
+$env:LAB_SPIN_PR = (Resolve-Path '<151 standalone JAR>').Path
+python -X utf8 tools/probe/regression.py spin_lock spin_drive spin_tcs spin_hold spin_brake spin_power spin
+python -X utf8 tools/probe/yaw_report.py <150 的 spin_lock 实例名> <151 的 spin_lock 实例名>
+Remove-Item Env:LAB_SPIN_PR
+```
+
+`dist/yaw-report` 保存原始 CSV、版本哈希和对照图。以 `frame_spin` 第一次变为 1 为时间零点，`yaw_rate` 是同一轮帧的横摆角速度，右正左负，按 `wheel_tick` 去重。`vx`、`vz` 是客户端水平速度分量（m/s）。完整夹角取同一姿态的车头向量与速度向量之间的 0–180° 夹角，保留倒滑信息。`slip_deg` 仍为 API 原值。轮帧与姿态存在插值时差。
+
+## 26.76.150 失控后牵引力与操控
+
+使用同一套 Jagger 构建、官方示例包和下述沙箱依赖。`spin_reference` 使用最初的 26.76.149 测试包（SHA-256 以 `ec2ebba4` 开头）。`spin_drive` 使用官方后驱野马；`spin_fwd` 和 `spin_awd` 只在一次性沙箱内生成前驱和四驱（前 45%）副本。其余场景使用后驱。每场从约 100.8 km/h 开始右转，5 tick 后拉手刹，倒滑超过 1 m/s 后松手刹并回正。持续给油组到结束不松 W；其他组第 175 tick 起分别松油、开 TCS、踩脚刹或左右打方向。只统计倒滑过零之后沿每拍车头方向投影的位移，避免把失控前期的惯性滑行计为重新起步。
+
+```powershell
+$env:LAB_SPIN_PR = (Resolve-Path '<FlyMe 26.76.150 standalone JAR>').Path
+python -X utf8 tools/probe/regression.py spin_drive spin_fwd spin_awd spin_hold spin_tcs spin_left spin_right spin_brake
+$env:LAB_SPIN_PR = (Resolve-Path '<FlyMe 26.76.149 standalone JAR>').Path
+python -X utf8 tools/probe/regression.py spin_reference
+Remove-Item Env:LAB_SPIN_PR
+python -X utf8 tools/probe/spin_report.py <上述九个 PASS 实例名，以空格分隔>
+```
+
+报告写入 `dist/spin-report`。`drive_bits` 用低四位记录前左、前右、后左、后右驱动状态，`left_key` 为左转按键。报告校验 JAR、载具包、场景完整性及油门输入。已有报告可保留原始实例后执行 `python -X utf8 tools/probe/spin_report.py` 重画。
+
+## 实机抓地对照图
+
+准备好下方游戏沙箱后，使用 JDK 25、Python 3、NumPy、Matplotlib 和微软雅黑。保留 `.sandbox/deps` 下的官方 FlyMe 26.76.147、HiOre 26.56.79 和 `public-example-packs.zip`，再指定测试版 JAR。每次均使用同一 Jagger 构建和官方野马；在隔离客户端启动单人集成服，通过合成按键驾驶。脚本不操作桌面键鼠。
+
+```powershell
+.\gradlew.bat --offline build
+.\tools\probe\compile.ps1
+python -X utf8 tools/probe/grip_report.py --run '<FlyMe 26.76.149 standalone JAR>'
+# 保留原始沙箱目录时，可只重画图表
+python -X utf8 tools/probe/grip_report.py --manifest dist/grip-report/manifest.json
+```
+
+每版各跑持续给油、松油、脚刹、S 键、关闭 ABS 的脚刹、失控后松油六组，测试版再跑失控后启动 TCS。单独复测可使用 `regression.py grip_foot` 等，并在 `grip_report.py --ids` 后列出选定的 13 个有效实例名。报告写入 `dist/grip-report`，包含版本、载具包和采样文件哈希。对照只更换 FlyMe，旧版也使用 Jagger 的渐进脚刹。
+
+`grip.csv` 的 `tick=0` 为发出右转指令的客户端 tick，20 tick/s；同一行的读数为该次输入前的最新观测，包含网络与显示插值延迟。`wheel_tick` 是服务器四轮反馈时间戳，重复值代表沿用上一帧。`kmh` 为水平速度，`forward_mps` 是沿车头方向的带符号速度；`yaw` 是车头朝向，`slip_deg` 为侧滑读数。`fl/fr/rl/rr` 分别为左前、右前、左后、右后滑移率，正值空转，负值制动滑移；`lock_bits` 和 `contact_bits` 从低位起也是该顺序。`abs/tcs` 记录实际介入标志，`*_key` 为合成输入。比较轨迹以车身位置为准，不能用车头偏角直接推算转弯半径。
+
+## FlyMe 26.76.149 测试分支 · 历史制动回归
+
+使用 JDK 25 重新构建 Jagger、编译探针，并准备 HiOre 26.56.79、官方福特野马 65 和 FlyMe 测试分支的 standalone JAR。`turn_*` 从相同起点给油，分别保持油门、松油、脚刹或按 S 入弯，记录前轮抱死、ABS、偏航和车身位移。旧版原地空转只作对照，新的 `spin_hold` 和 `spin_tcs` 要求车辆在移动时恢复抓地。
+
+```powershell
+$env:LAB_SPIN_PR = (Resolve-Path '<FlyMe 26.76.149 standalone JAR>').Path
+python -X utf8 tools/probe/regression.py turn_power turn_lift turn_foot turn_s wheel_assists pedals power_drift handbrake_drift countersteer spin spin_reference
+Remove-Item Env:LAB_SPIN_PR
+```
+
 ## PR #12 · API 1.10 专项复测
 
 按下方说明准备沙箱并构建 Jagger、编译探针。将 `LAB_SPIN_PR` 指向 PR #12 的 FlyMe standalone JAR，单独运行以下场景。`wheel_assists` 用官方后驱野马在蓝冰上加速、独立脚刹制动、关闭接管，检查逐轮反馈、ABS/TCS 介入和遥测过期。`spin` 同时检查服务端失控状态及恢复。移除变量后 `pedals` 和 `race_hud` 可复测官方 1.9 回退。

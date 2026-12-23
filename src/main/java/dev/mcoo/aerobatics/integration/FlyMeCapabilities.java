@@ -51,6 +51,7 @@ public final class FlyMeCapabilities {
     // Only resolve these types after the host has passed the ground API check.
     static final class Ground {
         static final boolean WHEELS = has(FlyMeApi.class, "getGroundWheelTelemetry", int.class, float.class);
+        static final boolean SPIN = WHEELS && has(GroundWheelTelemetry.class, "spinning");
         static final boolean DRIVE = has(FlyMeApi.class, "currentDifferential");
         static final boolean HAS_PEDALS = has(GroundInputSink.class, "setBrakePressure", float.class);
         static final boolean HAS_TUNING = present("GroundTuning") && has(GroundInputSink.class, "setTuning", GroundTuning.class);

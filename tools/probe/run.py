@@ -43,7 +43,7 @@ for profile in sys.argv[1:]:
     elif profile in ('pedals','workshop','workshop_awd','gravel_stock') or (
             active_fly == '9' and os.getenv('LAB_OFFICIAL','1')=='1'
             and profile not in ('garage_tune','garage_plain','drivetrain','road_tune','mustang_old')):
-        fly = lab/'deps/flymetothemcoo-26.70.137+26.2.jar'
+        fly = lab/'deps/flymetothemcoo-26.76.147+26.2.jar'
     elif active_fly == '9':
         fly = lab/'deps/flymetothemcoo-26.69.135+26.2.jar'
         if profile == 'mustang_old':
@@ -66,15 +66,18 @@ for profile in sys.argv[1:]:
         fly = template/'mods/flymetothemcoo-26.37.69+26.2.jar'
     surface = profile in ('gravel','sand','gravel_stock','gravel_native','sand_native','gravel_raw','sand_raw')
     spin_only = os.getenv('LAB_SPIN_ONLY') == '1'
-    spin_pr = os.getenv('LAB_SPIN_PR') if profile in ('spin','power_drift','handbrake_drift','pedals','race_hud','wheel_assists','road_pad','drift','countersteer') else None
+    turning = profile.startswith(('grip_', 'spin_', 'turn_'))
+    spin_pr = os.getenv('LAB_SPIN_PR') if turning or profile in ('spin','power_drift','handbrake_drift','pedals','race_hud','wheel_assists','road_pad','drift','countersteer') else None
     if spin_pr:
         fly = Path(spin_pr)
     elif spin_only and profile in ('spin','power_drift','handbrake_drift','pedals'):
         fly = lab/'spin/flymetothemcoo-26.70.137+26.2-spin-only-lab.jar'
-    elif profile == 'spin':
-        fly = lab/'spin/flymetothemcoo-26.70.137+26.2-spin-lab.jar'
     elif surface and profile != 'gravel_stock':
         fly = lab/'spin/flymetothemcoo-26.70.137+26.2-surface-lab.jar'
+    if fly.name.startswith('flymetothemcoo-26.76.'):
+        for old in (game/'mods').glob('hiore-*.jar'):
+            old.unlink()
+        shutil.copy2(lab/'deps/hiore-26.56.79+26.2.jar', game/'mods')
     if profile in ('bank_look','plane_feel','body_loop') and os.getenv('LAB_CAMERA_MODS'):
         mods = Path(os.environ['LAB_CAMERA_MODS'])
         fly, = mods.glob('flymetothemcoo-26.*.jar')
@@ -84,20 +87,30 @@ for profile in sys.argv[1:]:
         shutil.copyfile(hiore,game/'mods'/hiore.name)
     shutil.copyfile(fly,game/'mods'/fly.name)
     shutil.copytree(template/'config',game/'config')
-    if spin_pr and os.getenv('LAB_DRIFT_SPIN') in ('true', 'false'):
-        (game/'config/flymetothemcoo/server.json').write_text(json.dumps({'driftSpin': os.getenv('LAB_DRIFT_SPIN') == 'true'}))
-    if profile in ('pedals','workshop','workshop_awd','spin','power_drift','handbrake_drift','race_hud','wheel_assists','countersteer') or surface:
+    drift_spin = os.getenv('LAB_DRIFT_SPIN', 'true' if profile == 'spin' or profile.startswith('spin_') else '')
+    if drift_spin in ('true', 'false'):
+        (game/'config/flymetothemcoo/server.json').write_text(json.dumps({'driftSpin': drift_spin == 'true'}))
+    if turning or profile in ('pedals','workshop','workshop_awd','spin','power_drift','handbrake_drift','race_hud','wheel_assists','countersteer') or surface:
         with zipfile.ZipFile(lab/'deps/public-example-packs.zip') as packs:
             pack_name, = [n for n in packs.namelist() if '野马65' in n]
             vehicle = game/'config/flymetothemcoo/packs'/Path(pack_name).name
             data = packs.read(pack_name)
-            if profile == 'workshop_awd':
+            if profile in ('workshop_awd', 'spin_fwd', 'spin_awd'):
                 # Only mutate the disposable test instance, never the distributed pack.
+                layout = b'"layout": "FWD"' if profile == 'spin_fwd' else b'"layout": "AWD", "front_torque_ratio": 0.45'
+                if profile.startswith('spin_'):
+                    vehicle = vehicle.with_name(vehicle.name.replace('_v1.1.0.zip','_v1.1.1.zip'))
                 with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(vehicle,'w') as dst:
                     for name_in_pack in src.namelist():
                         value = src.read(name_in_pack)
                         if name_in_pack == 'vehicle.jsonc':
-                            value = value.replace(b'"layout": "RWD"', b'"layout": "AWD", "front_torque_ratio": 0.45')
+                            if value.count(b'"layout": "RWD"') != 1: raise ValueError('expected stock RWD Mustang')
+                            value = value.replace(b'"layout": "RWD"', layout)
+                        if name_in_pack == 'manifest.json' and profile.startswith('spin_'):
+                            manifest = json.loads(value)
+                            assert manifest['version']=='1.1.0' and vehicle.name.endswith('_v1.1.1.zip')
+                            manifest['version']='1.1.1'
+                            value=json.dumps(manifest,ensure_ascii=False).encode('utf8')
                         dst.writestr(name_in_pack,value)
             else:
                 vehicle.write_bytes(data)
@@ -216,8 +229,6 @@ overrideHeight:{h}
         '--username','AeroGuest' if guest else 'AeroLab','--uuid','f0a1ddc4-29fa-3027-a128-c46d3cbe90d3' if guest else '992755df-aee7-41b6-b911-30289781b9ee',
         '--accessToken','0','--version','26.2','--gameDir',str(game),'--assetsDir',str(lab/'assets'),
         '--assetIndex','32','--width',str(w),'--height',str(h),'--disableMultiplayer','--disableChat']
-    if profile == 'spin' and not spin_only and not spin_pr:
-        command.insert(1, '-Dflymetothemcoo.driftSpin=true')
     if legacy:
         if not os.getenv('LAB_EXCHANGE'):
             raise ValueError('Use legacy.py for the isolated loopback pair')

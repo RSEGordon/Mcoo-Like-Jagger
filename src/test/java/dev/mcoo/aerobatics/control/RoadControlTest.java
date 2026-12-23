@@ -5,6 +5,7 @@ import dev.mcoo.aerobatics.input.PilotAxes;
 
 public final class RoadControlTest {
     public static void main(String[] args) {
+        poweredSpinRpm();
         for (int sign : new int[]{-1,1}) {
             for (boolean assist : new boolean[]{true,false}) countersteer(sign, assist);
         }
@@ -41,6 +42,16 @@ public final class RoadControlTest {
         assert score.total()==0 && score.chain()==0;
         var s=new Settings();
         var road=new RoadControl();
+        assert road.footBrake(true, 20) == .25f;
+        assert road.footBrake(true, 20) == .5f;
+        assert road.footBrake(true, 20) == .75f;
+        assert road.footBrake(true, 20) == 1;
+        assert road.footBrake(false, 20) == 0;
+        assert road.footBrake(true, -8) == .25f;
+        road.reset();
+        assert road.footBrake(true, 12) == .25f;
+        assert road.footBrake(true, 0) == 1;
+        road.reset();
         s.roadAbs=s.roadTcs=s.roadEsc=true;
         road.step(s,"STREET",30,12,30,true,1,1,0,false,false,false,.8f,1);
         assert road.abs && road.tcs && road.esc && road.counter;
@@ -50,6 +61,18 @@ public final class RoadControlTest {
         assert road.gas==1 && road.pressure==1 && road.steering==.34f;
         road.step(s,"STREET",30,12,30,true,1,0,0,true,false,false,1,1);
         assert road.gas==1 && !road.tcs;
+        road.step(s,"STREET",30,-6,0,true,1,0,0,false,false,false,1,0,false);
+        assert !road.tcs : "normal reversing";
+        road.step(s,"STREET",30,-6,0,true,1,0,0,false,false,false,1,0,true);
+        assert road.tcs && road.gas < 1 : "forward wheelspin during backwards slide";
+        road.reset();
+        s.roadTcs=false;
+        for (int t=0;t<90;t++) {
+            road.step(s,"STREET",28,t*.3f,0,true,1,0,0,false,false,false,.8f,0,true);
+            assert road.gas==1 && !road.limiting : "automatic shift interrupted wheelspin";
+        }
+        assert road.gear()>1;
+        s.roadTcs=true;
         road.reset();
         road.step(s,"STREET",28,28,0,true,1,0,0,false,false,false,-1,-1);
         assert road.gear()==6;
@@ -72,6 +95,34 @@ public final class RoadControlTest {
         assert RoadControl.stick(1,0,20,32)==1;
         assert RoadControl.stick(.4f,0,30,32)>RoadControl.stick(.4f,0,0,32);
         System.out.println("Road assists, missing telemetry, manual shift protection, AT and steering passed");
+    }
+
+    private static void poweredSpinRpm() {
+        var cfg=new Settings();
+        cfg.roadTcs=cfg.roadEsc=cfg.counterAssist=cfg.manualGears=false;
+        var road=new RoadControl();
+        road.step(cfg,"STREET",28,28,0,true,1,0,0,false,false,false,0,0);
+        assert road.gear()==6;
+        road.step(cfg,"STREET",28,4,75,true,1,0,-1,true,false,false,0,1);
+        assert road.rpm==7000 && road.gear()==6;
+        float angle=0;
+        for (int i=0;i<60;i++) {
+            // Accumulated wheel angle at 20 m/s with alternating interpolation intervals.
+            angle+=(float)Math.toDegrees((i%2==0 ? .667 : 1.333)/.48);
+            road.sampleWheels(angle,.48f);
+            float v=i<20 ? -10 : i<40 ? 0 : .1f;
+            road.step(cfg,"STREET",28,v,0,true,1,0,-1,false,false,false,1,0,true);
+            assert road.gear()==6 && road.gas==1 && !road.limiting;
+            if (i>=12) assert Math.abs(road.rpm-5000)<=2 : road.rpm;
+        }
+        cfg.roadTcs=true;
+        for(int i=0;i<12;i++) road.step(cfg,"STREET",28,0,0,true,1,0,0,false,false,false,1,0,true);
+        assert road.tcs && road.rpm<2500;
+        for(int i=0;i<20;i++) road.step(cfg,"STREET",28,0,0,true,0,0,0,false,false,false,0,0,false);
+        assert road.rpm==900 && road.gear()==1;
+        road.reset();
+        road.step(cfg,"STREET",28,0,0,true,1,0,0,false,false,false,-1,-1);
+        assert road.rpm==900 && road.gear()==1;
     }
 
     private static void countersteer(int sign, boolean assist) {
