@@ -389,6 +389,17 @@ final class BodyFlightCheck {
                     && Math.abs(client.player.getXRot() - 42) < .2,
                     "fixed-wing camera resets to neutral without changing stored head angle");
         }
+        if (t == 55) {
+            client.options.invertMouseY().set(true);
+            freeLook.setDown(true);
+            Probe.mouse(0, 200);
+        }
+        if (t == 61) {
+            checkLook(client, 1, -30, "inverted cockpit Alt");
+            freeLook.setDown(false);
+            client.options.invertMouseY().set(false);
+        }
+        if (t == 67) checkPitch(client, 1, "cockpit recenters after Alt");
         if (t == 123) {
             check(pose().pitch() < -15 && !pose().onGround(), "aircraft pitched up with S");
             checkPitch(client, 1, "cockpit follows airframe pitch");
@@ -396,13 +407,25 @@ final class BodyFlightCheck {
         }
         if (t == 133) checkPitch(client, 1, "F5 rear follows airframe pitch");
         if (t == 137) {
+            originalPitch = pose().pitch();
             freeLook.setDown(true);
             Probe.mouse(120, 280);
         }
         if (t == 144) {
-            checkPitch(client, 1, "Alt free look retains only horizontal input");
-            freeLook.setDown(false);
+            checkLook(client, 1, 42, "F5 rear Alt down");
+            check(Math.abs(wrapped(client.gameRenderer.mainCamera().yRot()-pose().yaw())) > 5,"Alt yaw");
+            client.options.setCameraType(CameraType.FIRST_PERSON);
+            Probe.mouse(0, -480);
+        }
+        if (t == 149) {
+            checkLook(client, 1, -30, "cockpit Alt up");
             client.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        }
+        if (t == 153) {
+            checkLook(client, -1, -30, "F5 front Alt mirrored");
+            check(Math.abs(pose().pitch()-originalPitch)<1.5, "Alt does not pitch aircraft");
+            check(Math.abs(client.player.getXRot()-42)<.2, "Alt preserves player head pitch");
+            freeLook.setDown(false);
         }
         if (t == 156) checkPitch(client, -1, "F5 front mirrors airframe pitch");
         if (t == 160) {
@@ -472,6 +495,12 @@ final class BodyFlightCheck {
     private static void checkYaw(Minecraft client, String detail) {
         double error = wrapped(client.gameRenderer.mainCamera().yRot() - pose().yaw());
         check(Math.abs(error) < 2, detail + ", yaw error=" + error);
+    }
+
+    private static void checkLook(Minecraft client, int mirror, float offset, String detail) {
+        double view = client.gameRenderer.mainCamera().forwardVector().y();
+        double expected = -mirror * Math.sin(Math.toRadians(pose().pitch() + offset));
+        check(Math.abs(view-expected)<.06, detail+" vertical="+view+" expected="+expected+" body="+pose().pitch());
     }
 
     private static void checkPitch(Minecraft client, int mirror, String detail) {

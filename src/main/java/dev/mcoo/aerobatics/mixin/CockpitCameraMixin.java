@@ -23,10 +23,11 @@ abstract class CockpitCameraMixin {
     @Shadow protected abstract void setPosition(double x, double y, double z);
 
     @ModifyArgs(method = "alignWithEntity", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/Camera;setRotation(FF)V"))
+            target = "Lnet/minecraft/client/Camera;setRotation(FF)V", ordinal = 1))
     private void aerobatics$alignCockpitBase(Args rotation) {
         Camera camera = (Camera) (Object) this;
-        if (camera.isDetached() || camera.entity() != Minecraft.getInstance().player) {
+        var client = Minecraft.getInstance();
+        if (camera.entity() != client.player) {
             aerobatics$alignedVehicle = null;
             return;
         }
@@ -36,14 +37,22 @@ abstract class CockpitCameraMixin {
             return;
         }
         float playerYaw = rotation.get(0);
-        boolean looking = FlightProvider.freeLook() && !AerobaticsClient.spaceshipPiloting() && !AerobaticsClient.helicopter();
+        boolean looking = FlightProvider.freeLook() && "AIRPLANE".equals(pose.flightProfile());
         if (!looking || !pose.instanceId().equals(aerobatics$alignedVehicle)) {
             aerobatics$freeLookYawOffset = Mth.wrapDegrees(pose.yaw() - playerYaw);
             aerobatics$alignedVehicle = pose.instanceId();
         }
-        // Supply a level base before Fly applies the airframe's pitch and bank.
+        // Vanilla sets detached after this call and mirrors the front view afterwards.
+        // FlyMe adds body pitch in the cockpit but releases that axis in F5 during Alt.
+        if (!client.options.getCameraType().isFirstPerson()) {
+            if (looking && Float.isFinite(pose.pitch())) {
+                rotation.set(0, playerYaw + aerobatics$freeLookYawOffset);
+                rotation.set(1, pose.pitch() + AerobaticsClient.aircraftLookPitch());
+            }
+            return;
+        }
         rotation.set(0, looking ? playerYaw + aerobatics$freeLookYawOffset : pose.yaw());
-        rotation.set(1, 0f);
+        rotation.set(1, looking ? AerobaticsClient.aircraftLookPitch() : 0f);
     }
 
     @Inject(method = "alignWithEntity", at = @At(value = "INVOKE",

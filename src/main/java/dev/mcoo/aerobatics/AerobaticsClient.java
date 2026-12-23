@@ -117,6 +117,7 @@ public final class AerobaticsClient implements ClientModInitializer {
         return provider == null || FlyMeCapabilities.NATIVE_KEY_PRIORITY ? List.of() : provider.priorityKeys(key);
     }
     public static boolean fixedPitchCamera() { return provider != null && provider.fixedPitchCamera(); }
+    public static float aircraftLookPitch() { return provider == null ? 0 : provider.aircraftLookPitch(); }
     public static VehicleAttitude cameraAttitude() {
         return provider == null ? null : provider.cameraAttitude();
     }

@@ -10,8 +10,7 @@ public final class FlightAssistantView {
 
     public static boolean applies(Camera camera) {
         return camera != null && camera == Minecraft.getInstance().gameRenderer.mainCamera()
-                && AerobaticsClient.flying()
-                && (!FlightProvider.freeLook() || AerobaticsClient.fixedPitchCamera());
+                && AerobaticsClient.flying();
     }
 
     public static float pitchDown(Camera camera) {
