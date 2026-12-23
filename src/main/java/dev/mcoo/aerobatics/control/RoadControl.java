@@ -107,8 +107,10 @@ public final class RoadControl {
             else if (gear>0 && fraction<box.limits[gear-1]*(throttle>.85f?.72f:.56f)) target--;
         }
         if (gear!=target) {
+            // Keep power on automatic downshifts so a slowing vehicle on sand
+            // does not trigger a cascade of additional throttle cuts.
+            shifting = !manual && target < gear ? 0 : box.delay;
             gear=target;
-            shifting=box.delay;
             cooldown=box.delay+4;
         }
         float ratio=fraction/box.limits[gear];

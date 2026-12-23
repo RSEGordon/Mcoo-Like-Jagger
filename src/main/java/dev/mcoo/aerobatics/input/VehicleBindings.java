@@ -84,7 +84,9 @@ public final class VehicleBindings {
         public final KeyMapping handbrake = register("road_handbrake", GLFW_KEY_SPACE);
         public final KeyMapping shiftUp = register("road_shift_up", GLFW_KEY_RIGHT_BRACKET);
         public final KeyMapping shiftDown = register("road_shift_down", GLFW_KEY_LEFT_BRACKET);
+        // Keep existing Space handbrakes intact. The editor can swap the two keys.
+        public final KeyMapping footbrake = register("road_footbrake", GLFW_KEY_LEFT_SHIFT);
         public final List<KeyMapping> all = List.of(
-                drive, reverse, steerLeft, steerRight, handbrake, shiftUp, shiftDown);
+                drive, reverse, steerLeft, steerRight, handbrake, shiftUp, shiftDown, footbrake);
     }
 }

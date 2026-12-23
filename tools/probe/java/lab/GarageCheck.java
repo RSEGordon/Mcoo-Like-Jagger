@@ -3,9 +3,100 @@ package lab;
 import dev.hiore.adapter262.HiOreHost;
 import dev.hiore.adapter262.HiOreScreenRegistry;
 import dev.hiore.components.*;
+import dev.mcoo.aerobatics.config.WorkshopDraft;
+import dev.mcoo.aerobatics.config.WorkshopDraft.Axis;
 import net.minecraft.client.Minecraft;
 
 final class GarageCheck {
+    private static WorkshopDraft advanced(Object screen) throws Exception {
+        return (WorkshopDraft)field(field(screen,"garage"),"workshop");
+    }
+    private static void tab(Object screen, int index) throws Exception {
+        var host = (HiOreHost)field(screen,"host");
+        click(host.scene().root().children().stream().filter(OreTabs.class::isInstance).findFirst().orElseThrow(),
+                (index+.5f)/4);
+    }
+    private static void workshopButton(Object screen, int index) throws Exception {
+        var host = (HiOreHost)field(screen,"host");
+        click(host.scene().root().children().stream().filter(OreButton.class::isInstance).toList().get(index),.5f);
+    }
+    private static float[] expected;
+    private static double expectedSplit;
+    static boolean workshop(Minecraft mc, int t, boolean awd) throws Exception {
+        var cfg = dev.mcoo.aerobatics.AerobaticsClient.settings();
+        String car = "ford_mustang_65:mustang_65";
+        if (t == 0) {
+            cfg.groundEnabled = cfg.linkedEditor = true;
+            mc.player.connection.sendCommand("flymetothemcoo give @s " + car);
+        }
+        if (t == 22) HiOreScreenRegistry.open("flymetothemcoo:garage");
+        var screen = mc.gui.screen();
+        if (t == 45 || t == 140 || t == 200 || t == 255)
+            screen.getClass().getMethod("showDefinition",String.class,String.class).invoke(screen, car, "");
+        if (t == 60 || t == 150 || t == 210 || t == 265)
+            screen.getClass().getMethod("openTuningFromWarehouse").invoke(screen);
+        if (t == 68 || t == 158 || t == 218) {
+            var draft = (dev.mcoo.aerobatics.config.Settings)field(screen, "settings");
+            var host = (HiOreHost)field(screen,"host");
+            var sliders = host.scene().root().children().stream().filter(OreSlider.class::isInstance).toList();
+            if (sliders.size() != (awd ? 8 : 7)) throw new AssertionError("wrong drivetrain");
+            if (t == 68) {
+                if (awd) {
+                    click(sliders.getFirst(), .75f);
+                    expectedSplit = draft.frontBias;
+                    if (expectedSplit <= 0) throw new AssertionError("AWD split unchanged");
+                }
+                click(sliders.get(awd ? 4 : 3), .7f);
+                saved = draft.groundDrift;
+                if (saved == 0) throw new AssertionError("unchanged draft");
+            } else {
+                System.out.println("[LAB] workshop readback=" + draft.groundDrift);
+                if (Math.abs(draft.groundDrift-saved)>.001) throw new AssertionError("server readback");
+                var advanced = advanced(screen);
+                if (Math.abs(draft.frontBias-expectedSplit) > .001) throw new AssertionError("AWD split");
+                var actual = advanced.snapshot();
+                for (int i=0; i<expected.length; i++) {
+                    if (Math.abs(actual[i]-expected[i]) > .001) throw new AssertionError("advanced axis " + i);
+                }
+                System.out.println("[LAB] advanced readback=" + java.util.Arrays.toString(advanced.snapshot()));
+                if (Math.abs(advanced.get(Axis.TIRE_REAR)-.24f)>.001 || Math.abs(advanced.get(Axis.HEIGHT)-.55f)>.001
+                        || Math.abs(advanced.get(Axis.AERO_FRONT)-.42f)>.001 || advanced.changed())
+                    throw new AssertionError("advanced server readback");
+                if (t == 158) return false;
+                cfg.linkedEditor = false;
+                screen.onClose();
+            }
+        }
+        if (t == 72 || t == 82 || t == 94 || t == 106 || t == 275) Probe.shot(mc);
+        if (t == 74 || t == 161) tab(screen,1);
+        if (t == 78) workshopButton(screen,2);
+        if (t == 81) {
+            var host = (HiOreHost)field(screen,"host");
+            var slider = host.scene().root().children().stream().filter(OreSlider.class::isInstance).findFirst().orElseThrow();
+            click(slider,.62f);
+            if (advanced(screen).get(Axis.TIRE_FRONT) <= 0) throw new AssertionError("front pressure edit");
+        }
+        if (t == 84) tab(screen,2);
+        if (t == 88) workshopButton(screen,4);
+        if (t == 96) tab(screen,3);
+        if (t == 100) workshopButton(screen,3);
+        if (t == 108) {
+            if (advanced(screen).changes() != 21) throw new AssertionError("expected all advanced axes");
+            expected = advanced(screen).snapshot();
+            var host = (HiOreHost)field(screen,"host");
+            click(host.scene().root().children().stream().filter(OreButton.class::isInstance).toList().getLast(),.5f);
+        }
+        if (t == 165 || t == 173) workshopButton(screen,1);
+        if (t == 169) {
+            if (!advanced(screen).changed()) throw new AssertionError("stock preview");
+            workshopButton(screen,0);
+        }
+        if (t == 172 && advanced(screen).changed()) throw new AssertionError("undo failed");
+        if (t == 177) screen.onClose();
+        if (t == 280 && field(screen,"tuningModal")==null) throw new AssertionError("missing native modal");
+        return t >= 285;
+    }
+
     static final String jeep="jurassic_park_jeep:jurassic_park_jeep";
     static String id;
     static double saved;

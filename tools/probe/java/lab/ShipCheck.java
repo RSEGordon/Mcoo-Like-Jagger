@@ -60,12 +60,14 @@ public final class ShipCheck {
         if (t==32) AerobaticsScreen.open();
         if (t==46) Probe.shot(mc);
         if (t==53) mc.gui.setScreen(null);
-        if (t<70) return false;
+        if (t<60) return false;
         var p=FlyMeApi.currentVehicleAttitude().orElseThrow();
         var keys = AerobaticsClient.controls().ship;
-        if (t==70) ground=p.y();
-        // Confirm vertical takeoff first; horizontal thrust is ignored on the ground.
-        keys.rise.setDown(t<82 || t>=98 && t<134);
+        if (t==60) ground=p.y();
+        // Separate confirmation from the 12-tick thrust measurement. FlyMe's
+        // airborne status arrives on the replay clock, after the confirmation tick.
+        keys.rise.setDown(t<72 || t>=98 && t<134);
+        if (t==80) check(!p.onGround(),"airborne before thrust");
         keys.thrust.setDown(t>=80 && t<92 || t>=106 && t<123 || t>=350 && t<455);
         keys.bankRight.setDown(t>=111 && t<126);
         keys.bankLeft.setDown(t>=126 && t<142);

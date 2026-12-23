@@ -61,7 +61,7 @@ for source in (mods,version/'mods',pad):
 else:
     raise FileNotFoundError('Controlify 4.1.0+mc26.2 required at compile time only')
 # Compile the main and preview bridges separately. Never install both hosts together.
-for fly_version in ('26.67.133+26.2', '26.69.135+26.2'):
+for fly_version in ('26.70.137+26.2', '26.69.135+26.2'):
     api = f'flymetothemcoo-api-{fly_version}.jar'
     host = f'flymetothemcoo-{fly_version}'
     candidates = [mods/(host+suffix) for suffix in ('.jar', '-standalone.jar')]

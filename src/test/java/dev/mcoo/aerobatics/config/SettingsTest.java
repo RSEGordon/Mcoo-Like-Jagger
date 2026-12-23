@@ -5,6 +5,7 @@ import java.nio.file.Path;
 
 public final class SettingsTest {
     public static void main(String[] args) throws Exception {
+        checkWorkshop();
         var link = new TuningLink();
         double[] original={-.35,.85,.65,.35,.55};
         for(int i=0;i<5;i++) {
@@ -119,6 +120,42 @@ public final class SettingsTest {
         assert !Settings.load(path).enabled;
         Files.delete(path);
         Files.delete(path.getParent());
-        System.out.println("Settings defaults, persistence, bounds and invalid input passed");
+        System.out.println("Settings, persistence, workshop presets, page rollback and bounds passed");
+    }
+
+    private static void checkWorkshop() {
+        var original = dev.flymetothemcoo.api.GroundAdvancedTuning.STOCK.toArray();
+        var settings = new Settings();
+        settings.groundGear = .35;
+        var draft = new WorkshopDraft(settings,original,true);
+        settings.groundGear = -.7;
+        draft.restorePage(settings);
+        assert settings.groundGear == .35;
+        draft.select(WorkshopDraft.Page.TIRES);
+        draft.apply(WorkshopDraft.Preset.DRIFT);
+        assert draft.changes() == 6 && original[0] == 0;
+        var before = draft.snapshot();
+        draft.select(WorkshopDraft.Page.CHASSIS);
+        draft.apply(WorkshopDraft.Preset.OFFROAD);
+        assert draft.get(WorkshopDraft.Axis.HEIGHT) > 0 && draft.changes() == 15;
+        draft.restorePage(settings);
+        assert java.util.Arrays.equals(before, draft.snapshot());
+        for (var preset : WorkshopDraft.Preset.values()) {
+            for (var page : WorkshopDraft.Page.values()) {
+                draft.select(page);
+                draft.apply(preset);
+            }
+            var a = draft.snapshot();
+            var api = dev.flymetothemcoo.api.GroundAdvancedTuning.fromArray(a,0);
+            assert java.util.Arrays.equals(a,api.toArray());
+            assert api.rideHeight() == draft.get(WorkshopDraft.Axis.HEIGHT);
+            assert api.lowEndTorque() == draft.get(WorkshopDraft.Axis.TORQUE);
+            assert api.lsdPreload() == draft.get(WorkshopDraft.Axis.PRELOAD);
+        }
+        var legacy = new WorkshopDraft(settings,original,false);
+        legacy.set(WorkshopDraft.Axis.PRELOAD, .7f);
+        legacy.set(WorkshopDraft.Axis.AERO_FRONT, -1);
+        legacy.set(WorkshopDraft.Axis.TORQUE, Float.NaN);
+        assert !legacy.changed();
     }
 }

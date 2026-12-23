@@ -60,6 +60,16 @@ final class BindingEditor {
     }
 
     void build(ComponentContext context) {
+        if (road) {
+            screen.button(tr("swap_brakes"), RIGHT, 304, 280, () -> {
+                if (capturing() >= 0) return;
+                var keys = AerobaticsClient.controls().ground;
+                var original = KeyMappingHelper.getBoundKeyOf(keys.handbrake);
+                keys.handbrake.setKey(KeyMappingHelper.getBoundKeyOf(keys.footbrake));
+                keys.footbrake.setKey(original);
+                saveBindings();
+            });
+        }
         screen.label(tr("bindings"), TypeRole.HEADING, RIGHT, 131, 170);
         screen.button(tr("reset_keys"), 486, 129, 98, () -> {
             for (KeyMapping mapping : bindings) mapping.setKey(mapping.getDefaultKey());
@@ -175,7 +185,9 @@ final class BindingEditor {
             if (key == flight.strafeRight && key.isDefault()
                     && other == options.keySaveHotbarActivator && other.isDefault()) continue;
             // Movement controls intentionally share the defaults for movement and Fly.
-            if ((flight.axes.contains(key) || road && key != controls.ground.shiftDown) && key.isDefault() && other.isDefault()
+            boolean sharedBrake = road && (key == controls.ground.handbrake || key == controls.ground.footbrake)
+                    && (key.same(options.keyJump) || key.same(options.keyShift));
+            if ((sharedBrake || (flight.axes.contains(key) || road && key != controls.ground.shiftDown) && key.isDefault()) && other.isDefault()
                     && (other.getName().startsWith("key.flymetothemcoo.")
                     || other.getCategory() == KeyMapping.Category.MOVEMENT)) continue;
             if ((key == flight.strafeLeft || key == flight.strafeRight) && key.isDefault() && other.isDefault()

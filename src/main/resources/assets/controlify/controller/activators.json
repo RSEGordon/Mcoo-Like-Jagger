@@ -21,6 +21,7 @@
   "mcoo_like_jagger:road_look_down": "continuous",
   "mcoo_like_jagger:road_drive": "continuous",
   "mcoo_like_jagger:road_reverse": "continuous",
+  "mcoo_like_jagger:road_footbrake": "continuous",
   "mcoo_like_jagger:road_steer_left": "continuous",
   "mcoo_like_jagger:road_steer_right": "continuous",
   "mcoo_like_jagger:road_handbrake": ["continuous", {"type":"span", "pulse_on_start":false}],

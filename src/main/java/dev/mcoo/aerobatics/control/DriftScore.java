@@ -29,5 +29,6 @@ public final class DriftScore {
     public long award() { return flash>0 ? banked : 0; }
     public int grace() { return grace; }
     public float multiplier() { return Math.min(5,1+.5f*(activeTicks/40)); }
+    public void breakChain() { points = 0; activeTicks = grace = flash = 0; }
     public void reset() { points=0; activeTicks=grace=flash=0; total=banked=0; }
 }

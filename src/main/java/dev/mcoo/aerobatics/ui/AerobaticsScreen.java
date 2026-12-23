@@ -52,11 +52,12 @@ public final class AerobaticsScreen extends Screen {
     static final int LEFT = 24, RIGHT = 304, ROW = 38;
     private static final int CAMERA_TOP = 354;
     record Selection(String id,String name,double[] min,double[] max,float[] drive,
-                     Settings draft, java.util.function.Predicate<Settings> submit) {}
+                     Settings draft, java.util.function.Predicate<Settings> submit,
+                     dev.mcoo.aerobatics.config.WorkshopDraft workshop) {}
     public static void registerPreviewEditor() {
         dev.mcoo.aerobatics.integration.PreviewApi.register(()->AerobaticsClient.settings().groundEnabled,
                 (id,name,min,max,drive)->Minecraft.getInstance().gui.setScreen(new AerobaticsScreen(
-                        new Selection(id,name,min,max,drive,AerobaticsClient.settings().draft(id),null))));
+                        new Selection(id,name,min,max,drive,AerobaticsClient.settings().draft(id),null,null))));
     }
     private final Selection garage;
     private final Settings settings;

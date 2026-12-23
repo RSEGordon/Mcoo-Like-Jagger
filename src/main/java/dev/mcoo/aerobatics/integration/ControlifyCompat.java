@@ -60,6 +60,7 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
         ROAD_STEER_LEFT(ROAD),
         ROAD_STEER_RIGHT(ROAD),
         ROAD_HANDBRAKE(ROAD),
+        ROAD_FOOTBRAKE(ROAD),
         ROAD_LOOK_LEFT(ROAD),
         ROAD_LOOK_RIGHT(ROAD),
         ROAD_LOOK_UP(ROAD),
@@ -196,7 +197,7 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
         if (c == null || !api.currentInputMode().isController()) return null;
         return new GroundProvider.Pedals(axis(c, ROAD_DRIVE), axis(c, ROAD_REVERSE), axis(c, ROAD_STEER_LEFT), axis(c, ROAD_STEER_RIGHT), axis(c, ROAD_HANDBRAKE) > .5f,
                 axis(c, ROAD_LOOK_RIGHT) - axis(c, ROAD_LOOK_LEFT), axis(c, ROAD_LOOK_DOWN) - axis(c, ROAD_LOOK_UP), axis(c, ROAD_REAR) > .5f,
-                axis(c, ROAD_SHIFT_UP) > .5f, axis(c, ROAD_SHIFT_DOWN) > .5f);
+                axis(c, ROAD_SHIFT_UP) > .5f, axis(c, ROAD_SHIFT_DOWN) > .5f, axis(c, ROAD_FOOTBRAKE) > .5f);
     }
 
     private SpaceshipControls.ShipView view = SpaceshipControls.ShipView.IDLE;

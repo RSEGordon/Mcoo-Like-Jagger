@@ -85,6 +85,18 @@ public final class Probe implements ClientModInitializer {
                     shot(mc);
                 }
                 if (t > 45) stop(mc);
+            } else if (PROFILE.startsWith("gravel") || PROFILE.startsWith("sand")) {
+                if (DriftCheck.surface(mc,t,PROFILE)) stop(mc);
+            } else if (PROFILE.equals("spin")) {
+                if (DriftCheck.spin(mc,t)) stop(mc);
+            } else if (PROFILE.equals("power_drift") || PROFILE.equals("handbrake_drift")) {
+                if (DriftCheck.driftEntry(mc,t,PROFILE.equals("handbrake_drift"))) stop(mc);
+            } else if (PROFILE.equals("wheel_assists")) {
+                if (DriftCheck.assists(mc,t)) stop(mc);
+            } else if (PROFILE.equals("pedals")) {
+                if (DriftCheck.pedals(mc,t)) stop(mc);
+            } else if (PROFILE.equals("workshop") || PROFILE.equals("workshop_awd")) {
+                if (GarageCheck.workshop(mc,t,PROFILE.equals("workshop_awd"))) stop(mc);
             } else if (PROFILE.equals("official_tune")) {
                 if(GarageCheck.official(mc,t)) stop(mc);
             } else if (PROFILE.startsWith("garage_")) {

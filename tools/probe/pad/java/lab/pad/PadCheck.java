@@ -487,7 +487,7 @@ public final class PadCheck {
             if (elapsed>240 && elapsed<=255) input+="RB";
             if (elapsed>255 && elapsed<=270) input+="LB";
             if (elapsed>270 && elapsed<=300) input+="B";
-            lab.ShipCheck.frame(mc,elapsed,elapsed<=147?"normal":"pad",input.trim());
+            lab.ShipCheck.frame(mc,elapsed,elapsed<=153?"normal":"pad",input.trim());
         }
         if (elapsed == 1) {
             check(!AerobaticsClient.flying(), "ordinary mode");
@@ -528,8 +528,11 @@ public final class PadCheck {
             before = pose;
             axis(5, .625f);
         }
-        if (elapsed == 147) {
-            check(pose.y() < before.y() - .5, "normal LT descends");
+        // Native flight at low altitude consumes 10 ticks confirming descent.
+        // Verify the actual trigger, then allow 11 ticks for motion and replay.
+        if (elapsed == 137) check(PadInput.current().vertical() == -.625f, "normal LT action");
+        if (elapsed == 153) {
+            check(pose.y() < before.y() - .5 && pose.velocityY() < 0, "normal LT descends");
             axis(5, 0);
             AerobaticsClient.setEnabled(true);
             AerobaticsClient.changed();

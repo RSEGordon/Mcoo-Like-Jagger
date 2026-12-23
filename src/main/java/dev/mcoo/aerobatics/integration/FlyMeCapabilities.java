@@ -12,6 +12,7 @@ public final class FlyMeCapabilities {
     private FlyMeCapabilities() {}
 
     public static final boolean NATIVE_KEY_PRIORITY = has(FlightSimControlProvider.class, "priorityKeyMappings");
+    public static final boolean WORKSHOP = present("GroundAdvancedTuning") && present("AirTuningAddon");
 
     public static boolean groundAvailable() {
         try {

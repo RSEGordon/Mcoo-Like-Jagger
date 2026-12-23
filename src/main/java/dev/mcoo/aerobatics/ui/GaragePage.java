@@ -7,11 +7,15 @@ import dev.hiore.components.Orientation;
 import dev.hiore.components.OreDivider;
 import dev.hiore.components.OreLabel;
 import dev.hiore.components.OreSlider;
+import dev.hiore.components.OreTabs;
 import dev.hiore.components.SliderMode;
 import dev.hiore.components.TextAlign;
 import dev.hiore.theme.TypeRole;
 import dev.mcoo.aerobatics.AerobaticsClient;
 import dev.mcoo.aerobatics.config.Settings;
+import dev.mcoo.aerobatics.config.WorkshopDraft;
+import dev.mcoo.aerobatics.config.WorkshopDraft.Page;
+import net.minecraft.client.Minecraft;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -42,7 +46,63 @@ final class GaragePage {
         screen.label(tr("garage_tune"),TypeRole.HEADING,LEFT,18,400);
         screen.label(garage.name()+"   /   "+carId.substring(0,Math.min(8,carId.length())),TypeRole.BODY,LEFT,44,540);
         screen.put(new OreDivider(context,Orientation.HORIZONTAL),LEFT,68,560,2);
-        screen.put(new OreDivider(context,Orientation.VERTICAL),279,92,2,257);
+        var workshop = garage.workshop();
+        if (workshop != null) {
+            var tabs = new OreTabs(context, OreTabs.TabPlacement.TOP, java.util.Arrays.stream(Page.values())
+                    .map(page -> OreTabs.Tab.of(new LiteralText(tr("workshop_" + page.name())))).toList());
+            tabs.setSizing(OreTabs.TabSizing.EQUAL);
+            tabs.select(workshop.page().ordinal());
+            tabs.setOnSelect(index -> {
+                if (index == workshop.page().ordinal()) return;
+                workshop.select(Page.values()[index]);
+                rebuild();
+            });
+            screen.put(tabs, LEFT, 77, 560, 26);
+            screen.button(tr("workshop_restore"), 424, 16, 160, () -> {
+                workshop.restorePage(settings);
+                rebuild();
+            });
+        }
+        if (workshop == null || workshop.page() == Page.BASIC) buildBasic();
+        else buildAdvanced(workshop);
+        hint=screen.label(tr(garage.submit()==null ? "garage_hint":"server_hint"),TypeRole.BODY,LEFT,407,560);
+        screen.button(tr("garage_back"),LEFT,463,128,screen::onClose);
+        screen.button(tr(garage.submit()==null ? "garage_save":"server_submit"),436,463,148,this::saveGarage);
+    }
+
+    private void rebuild() {
+        Minecraft.getInstance().gui.setScreen(new AerobaticsScreen(garage));
+    }
+
+    private void buildAdvanced(WorkshopDraft workshop) {
+        screen.label(tr("workshop_scope"), TypeRole.LABEL, LEFT, 122, 560);
+        int x = LEFT;
+        for (var preset : WorkshopDraft.Preset.values()) {
+            screen.button(tr("preset_" + preset.name().toLowerCase(Locale.ROOT)), x, 144, 134, () -> {
+                workshop.apply(preset);
+                rebuild();
+            });
+            x += 142;
+        }
+        int i = 0;
+        tuneSummary = screen.label("", TypeRole.LABEL, LEFT, 381, 560);
+        var resets = new ArrayList<Runnable>();
+        for (var axis : WorkshopDraft.Axis.values()) {
+            if (axis.page != workshop.page() || !workshop.editable(axis)) continue;
+            int left = (i % 2 == 0) ? LEFT : RIGHT + 12;
+            screen.slider("axis_" + axis.name(), workshop.get(axis) * 100.0, 0, axis.min()*100, 100,
+                    "%+.1f%%", value -> {
+                        workshop.set(axis, (float)(value / 100));
+                        refreshTuneSummary();
+                    }, left, 179 + (i / 2)*39, 268, resets);
+            i++;
+        }
+        refreshTuneSummary();
+        screen.label(tr("help_" + workshop.page().name()), TypeRole.LABEL, LEFT, 435, 560);
+    }
+
+    private void buildBasic() {
+        screen.put(new OreDivider(context,Orientation.VERTICAL),279,115,2,234);
         var base=garage.drive();
         String type=base==null ? "" : base[0]==0 ? "RWD" : base[0]==1 ? "FWD" : "AWD";
         screen.label(tr("drive_tab")+"   "+type,TypeRole.HEADING,RIGHT,125,280);
@@ -120,9 +180,6 @@ final class GaragePage {
 
         tuneSummary=screen.label("",TypeRole.LABEL,LEFT,371,560);
         display.accept(initial);
-        hint=screen.label(tr(garage.submit()==null ? "garage_hint":"server_hint"),TypeRole.BODY,LEFT,407,560);
-        screen.button(tr("garage_back"),LEFT,463,128,screen::onClose);
-        screen.button(tr(garage.submit()==null ? "garage_save":"server_submit"),436,463,148,this::saveGarage);
     }
 
     private void saveGarage() {
@@ -152,6 +209,12 @@ final class GaragePage {
                 && dev.mcoo.aerobatics.integration.GroundProvider.supportsTuning();
         if (!supported) {
             updateText(tuneSummary, tr("tune_old"));
+            return;
+        }
+        if (garage.workshop() != null) {
+            // Old preview percentages do not describe FlyMe 1.9's effective vehicle.
+            updateText(tuneSummary, tr("workshop_summary", signedPct((int)Math.round(settings.groundGear*100)),
+                    signedPct((int)Math.round(settings.groundSteering*100)), garage.workshop().changes()));
             return;
         }
         if (settings.groundGear == 0 && settings.groundDrift == 0 && settings.groundBrake == 0

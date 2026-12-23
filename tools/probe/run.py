@@ -1,6 +1,6 @@
 """Run only the bundled, invisible in-process MC test harness. No launcher or OS input."""
 from pathlib import Path
-import json, os, re, shutil, subprocess, sys, time, zipfile
+import io, json, os, re, shutil, subprocess, sys, time, zipfile
 
 root = Path(__file__).resolve().parents[2]
 lab = root/'.sandbox'
@@ -25,7 +25,7 @@ for profile in sys.argv[1:]:
     legacy = host or guest
     shutil.copytree(template/'mods',game/'mods',
                     ignore=shutil.ignore_patterns('fabric-api-*.jar','flymetothemcoo-*.jar'))
-    active_fly = os.getenv('LAB_CAMERA_FLY')
+    active_fly = os.getenv('LAB_CAMERA_FLY', '9')
     if profile in ('jet','reheat','legacy_jet','official_tune'):
         active_fly = '9'
     api_version = {'5': '0.160.0', '6': '0.161.0', '7': '0.161.0', '8': '0.161.0', '9': '0.161.0'}.get(active_fly, '0.159.0') if not legacy else '0.159.0'
@@ -38,10 +38,14 @@ for profile in sys.argv[1:]:
         fly = lab/'deps/flymetothemcoo-26.35.67+26.2.jar'
     elif profile == 'baseline_guest' or os.getenv('LAB_CAMERA_FLY') == '4':
         fly = template/'mods/flymetothemcoo-26.37.69+26.2.aerobatics.2.camera.1-standalone.jar'
-    elif profile=='official_tune' or active_fly == '9' and os.getenv('LAB_OFFICIAL')=='1':
+    elif profile == 'official_tune':
         fly = lab/'fly-official-40380e0/flymetothemcoo-adapter-262/build/libs/flymetothemcoo-26.67.133+26.2-standalone.jar'
+    elif profile in ('pedals','workshop','workshop_awd','gravel_stock') or (
+            active_fly == '9' and os.getenv('LAB_OFFICIAL','1')=='1'
+            and profile not in ('garage_tune','garage_plain','drivetrain','road_tune','mustang_old')):
+        fly = lab/'deps/flymetothemcoo-26.70.137+26.2.jar'
     elif active_fly == '9':
-        fly = lab/'fly-tuning/flymetothemcoo-adapter-262/build/libs/flymetothemcoo-26.69.135+26.2-standalone.jar'
+        fly = lab/'deps/flymetothemcoo-26.69.135+26.2.jar'
         if profile == 'mustang_old':
             fly = root/'dist/fly-26.57.105/flymetothemcoo-26.57.105+26.2.jar'
     elif active_fly == '8':
@@ -60,8 +64,36 @@ for profile in sys.argv[1:]:
         fly = template/'mods/flymetothemcoo-26.37.69+26.2.camera.1-standalone.jar'
     else:
         fly = template/'mods/flymetothemcoo-26.37.69+26.2.jar'
+    surface = profile in ('gravel','sand','gravel_stock','gravel_native','sand_native','gravel_raw','sand_raw')
+    spin_only = os.getenv('LAB_SPIN_ONLY') == '1'
+    spin_pr = os.getenv('LAB_SPIN_PR') if profile in ('spin','power_drift','handbrake_drift','pedals','race_hud','wheel_assists','road_pad','drift') else None
+    if spin_pr:
+        fly = Path(spin_pr)
+    elif spin_only and profile in ('spin','power_drift','handbrake_drift','pedals'):
+        fly = lab/'spin/flymetothemcoo-26.70.137+26.2-spin-only-lab.jar'
+    elif profile == 'spin':
+        fly = lab/'spin/flymetothemcoo-26.70.137+26.2-spin-lab.jar'
+    elif surface and profile != 'gravel_stock':
+        fly = lab/'spin/flymetothemcoo-26.70.137+26.2-surface-lab.jar'
     shutil.copyfile(fly,game/'mods'/fly.name)
     shutil.copytree(template/'config',game/'config')
+    if spin_pr and os.getenv('LAB_DRIFT_SPIN') in ('true', 'false'):
+        (game/'config/flymetothemcoo/server.json').write_text(json.dumps({'driftSpin': os.getenv('LAB_DRIFT_SPIN') == 'true'}))
+    if profile in ('pedals','workshop','workshop_awd','spin','power_drift','handbrake_drift','race_hud','wheel_assists') or surface:
+        with zipfile.ZipFile(lab/'deps/public-example-packs.zip') as packs:
+            pack_name, = [n for n in packs.namelist() if '野马65' in n]
+            vehicle = game/'config/flymetothemcoo/packs'/Path(pack_name).name
+            data = packs.read(pack_name)
+            if profile == 'workshop_awd':
+                # Only mutate the disposable test instance, never the distributed pack.
+                with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(vehicle,'w') as dst:
+                    for name_in_pack in src.namelist():
+                        value = src.read(name_in_pack)
+                        if name_in_pack == 'vehicle.jsonc':
+                            value = value.replace(b'"layout": "RWD"', b'"layout": "AWD", "front_torque_ratio": 0.45')
+                        dst.writestr(name_in_pack,value)
+            else:
+                vehicle.write_bytes(data)
     if profile=='official_tune':
         for pack in (root/'dist/official-2.5/packs').glob('*.zip'):
             shutil.copy(pack,game/'config/flymetothemcoo/packs')
@@ -82,13 +114,14 @@ for profile in sys.argv[1:]:
             shutil.copy(pack,game/'config/flymetothemcoo/packs')
     if profile in ('droplet', 'droplet_speed', 'droplet_pad', 'camera_roll','starship','reticle'):
         shutil.copyfile(lab/'packs/droplet.zip', game/'config/flymetothemcoo/packs/droplet.zip')
-    if profile in ('seat', 'burnout', 'road_camera', 'mustang', 'mustang_old', 'counter','race_hud'):
+    if profile in ('seat', 'burnout', 'road_camera', 'mustang', 'mustang_old', 'counter'):
         shutil.copyfile(lab/'packs/race-seat.zip',game/'config/flymetothemcoo/packs/race-seat.zip')
     if profile in ('heli_collective','heli_pad'):
         (game/'config/flymetothemcoo/client.json').write_text(json.dumps({'hudCorner':'BOTTOM_LEFT'}))
     if profile in ('wheels','burnout'):
         (game/'config/flymetothemcoo/client.json').write_text(json.dumps({'wheelSteering': True}))
-    if profile in ('wheels','drift','road_pad','weather','road_tune'):
+    old_garage = profile in ('garage_tune','garage_plain') and not (root/'dist/drivetrain/packs').exists()
+    if old_garage or profile in ('wheels','drift','road_pad','weather','road_tune'):
         packs = game/'config/flymetothemcoo/packs'
         with zipfile.ZipFile(packs/'airplane.zip') as pack:
             assets = {name: pack.read(name) for name in pack.namelist()}
@@ -96,6 +129,10 @@ for profile in sys.argv[1:]:
         manifest = json.loads(assets['manifest.json'])
         definition.pop('flight_profile')
         definition.update(type='GROUND', id='aerobatics:car', ground={'profile': 'STREET', 'wheelbase': 2.6})
+        if old_garage:
+            definition['id'] = 'jurassic_park_jeep:jurassic_park_jeep'
+            definition['ground'].update(drivetrain='AWD', front_torque_ratio=.45, lsd_accel=.4, lsd_coast=.2)
+            manifest['pack_id'] = 'jurassic_park_jeep'
         manifest.update(vehicle_type='GROUND', name='Test car')
         assets['manifest.json'] = json.dumps(manifest)
         assets['vehicle.json'] = json.dumps(definition)
@@ -116,7 +153,7 @@ for profile in sys.argv[1:]:
     with zipfile.ZipFile(game/'mods/aero_lab.jar') as z:
         assert 'lab/mixin/Hidden.class' in z.namelist() and 'lab/mixin/NoCursor.class' in z.namelist()
         assert json.loads(z.read('lab.mixins.json'))['required']
-    if profile not in ('baseline','seat','burnout','jet','reheat','legacy_jet','garage_plain') and not host:
+    if profile not in ('baseline','seat','burnout','jet','reheat','legacy_jet','garage_plain','gravel_native','sand_native','gravel_raw','sand_raw') and not host:
         addon = os.getenv('LAB_ADDON_VERSION') or re.search(
             r"^version = '([^']+)'", (root/'build.gradle').read_text(encoding='utf-8'), re.M)[1]
         shutil.copyfile(root/'build/libs'/f'mcoo-like-jagger-{addon}.jar',game/'mods/mcoo-like-jagger.jar')
@@ -172,6 +209,8 @@ overrideHeight:{h}
         '--username','AeroGuest' if guest else 'AeroLab','--uuid','f0a1ddc4-29fa-3027-a128-c46d3cbe90d3' if guest else '992755df-aee7-41b6-b911-30289781b9ee',
         '--accessToken','0','--version','26.2','--gameDir',str(game),'--assetsDir',str(lab/'assets'),
         '--assetIndex','32','--width',str(w),'--height',str(h),'--disableMultiplayer','--disableChat']
+    if profile == 'spin' and not spin_only and not spin_pr:
+        command.insert(1, '-Dflymetothemcoo.driftSpin=true')
     if legacy:
         if not os.getenv('LAB_EXCHANGE'):
             raise ValueError('Use legacy.py for the isolated loopback pair')

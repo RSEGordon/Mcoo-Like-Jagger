@@ -27,8 +27,8 @@ public final class GroundProvider implements GroundControlProvider {
     private final List<String> priority;
     private float gasKey, brakeKey, steering;
     private final RoadControl control = new RoadControl();
-    public record Telemetry(int gear, int rpm, int redline, int interventions) {
-        private static final Telemetry IDLE = new Telemetry(0, 0, 0, 0);
+    public record Telemetry(int gear, int rpm, int redline, int interventions, Boolean serverSpin, boolean wheelFrame) {
+        private static final Telemetry IDLE = new Telemetry(0, 0, 0, 0, null, false);
     }
 
     private Telemetry telemetry = Telemetry.IDLE;
@@ -59,7 +59,7 @@ public final class GroundProvider implements GroundControlProvider {
                 && FlyMeApi.currentGroundStatus().filter(s -> owner.equals(s.instanceId())).isPresent();
     }
     public record Pedals(float drive, float reverse, float left, float right, boolean handbrake,
-                         float lookX, float lookY, boolean rearView, boolean up, boolean down) {}
+                         float lookX, float lookY, boolean rearView, boolean up, boolean down, boolean footbrake) {}
     public static void attach(Supplier<Pedals> source) { pad = source; }
 
     private GroundProvider(VehicleBindings.Ground keys, Settings settings) {
@@ -99,6 +99,7 @@ public final class GroundProvider implements GroundControlProvider {
         owner = ctx.instanceId();
         settings.selectCar(owner);
         if (!ready()) {
+            telemetry = Telemetry.IDLE;
             gasKey = brakeKey = steering = 0;
             camera.suspend();
             sink.set(0, 0, false, false);
@@ -106,22 +107,24 @@ public final class GroundProvider implements GroundControlProvider {
         }
         Pedals p = pad.get();
         boolean w = keys.drive.isDown(), s = keys.reverse.isDown(), a = keys.steerLeft.isDown(), d = keys.steerRight.isDown();
+        boolean foot = keys.footbrake.isDown() || p != null && p.footbrake();
         boolean padDrive = !w && !s && p != null && (p.drive() > .05f || p.reverse() > .05f);
         float stick = p == null ? 0 : p.left() - p.right();
         boolean padTurn = !a && !d && Math.abs(stick) > .08f;
         gasKey = padDrive || s && !w ? 0 : PilotAxes.step(gasKey, w ? 1 : 0, w, .2f);
-        brakeKey = padDrive || w && !s ? 0 : PilotAxes.step(brakeKey, s ? 1 : 0, s, .34f);
+        brakeKey = foot || padDrive || w && !s ? 0 : PilotAxes.step(brakeKey, s ? 1 : 0, s, .34f);
         float slip = ctx.forwardSpeedMps() > 2 && Float.isFinite(ctx.driftAngleDeg()) ? ctx.driftAngleDeg() : 0;
         steering = padTurn ? 0 : PilotAxes.roadSteer(steering, a, d, slip, settings.counterAssist);
         float gas = padDrive ? p.drive() : gasKey;
-        float pressure = padDrive ? p.reverse() : brakeKey;
+        float pressure = foot ? 1 : padDrive ? p.reverse() : brakeKey;
         float steer = padTurn ? RoadControl.stick(stick,settings.groundCurve,slip,ctx.forwardSpeedMps()) : steering;
         boolean hand = keys.handbrake.isDown() || p != null && p.handbrake();
         float spin=-1, skid=-1;
-        if (WHEELS && (settings.roadAbs || settings.roadTcs)) {
+        Boolean serverSpin = null;
+        if (WHEELS) {
             var vehicle=Minecraft.getInstance().player.getVehicle();
             slipFeedback[0]=slipFeedback[1]=-1;
-            if(vehicle!=null) PreviewApi.readSlip(vehicle.getId(),slipFeedback);
+            if(vehicle!=null) serverSpin=PreviewApi.readSlip(vehicle.getId(),slipFeedback);
             spin=slipFeedback[0]; skid=slipFeedback[1];
         }
         var params=FlyMeApi.currentGroundParams().orElse(null);
@@ -140,11 +143,18 @@ public final class GroundProvider implements GroundControlProvider {
             rpm=Math.clamp(Math.round(-ctx.forwardSpeedMps()/params.maxReverseSpeed()*redline),900,redline);
         if (ctx.launchCharge()>0) rpm=Math.max(rpm,Math.round(ctx.launchCharge()*redline));
         if (!ctx.powerAvailable()) rpm=0;
-        int interventions=(control.abs?1:0)|(control.tcs?2:0)|(control.esc?4:0)|(control.counter?8:0);
-        telemetry = new Telemetry(currentGear, rpm, redline, interventions);
         gas=control.gas; pressure=control.pressure; steer=control.steering;
-        float throttle=gas>.05f ? gas : -pressure;
-        boolean brake=gas>.05f && pressure>.05f && (!HAS_PEDALS || !sink.setBrakePressure(pressure));
+        // A dedicated foot brake never sends reverse throttle. FlyMe launch control
+        // requires positive throttle + brake=true and zero analog pedal pressure.
+        boolean overlap = !foot && gas > .05f && pressure > .05f;
+        boolean fallback = overlap && (!HAS_PEDALS || !sink.setBrakePressure(pressure));
+        // A boolean foot brake overrides analog pressure on the server. Keep the digital
+        // launch path, but release the boolean while ABS is modulating a moving car.
+        boolean modulated = foot && control.abs && HAS_PEDALS && sink.setBrakePressure(pressure);
+        boolean absApplied = control.abs && (foot ? modulated : !fallback);
+        int interventions=(absApplied?1:0)|(control.tcs?2:0)|(control.esc?4:0)|(control.counter?8:0);
+        telemetry = new Telemetry(currentGear, rpm, redline, interventions, serverSpin, skid >= 0);
+        float throttle = fallback ? 0 : foot || gas > .05f ? gas : -pressure;
         camera.update(ctx, settings, p, slip);
         if (HAS_TUNING) {
             if (DRIVE) PreviewApi.differential(sink,(float)settings.frontBias,
@@ -152,7 +162,7 @@ public final class GroundProvider implements GroundControlProvider {
             PreviewApi.tune(sink,(float)settings.groundGear, (float)settings.groundDrift,
                     (float)settings.groundBrake, (float)settings.groundSuspension, (float)settings.groundSteering);
         }
-        sink.set(brake ? 0 : throttle, steer, brake, hand);
+        sink.set(throttle, steer, (foot && !modulated) || fallback, hand);
         return true;
     }
 

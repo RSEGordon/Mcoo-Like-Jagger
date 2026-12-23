@@ -1,7 +1,10 @@
 package lab;
 
 import dev.flymetothemcoo.api.FlyMeApi;
+import dev.flymetothemcoo.api.GroundVehicleStatus;
 import dev.mcoo.aerobatics.AerobaticsClient;
+import dev.mcoo.aerobatics.control.SlideMonitor;
+import dev.mcoo.aerobatics.integration.GroundProvider;
 import dev.mcoo.aerobatics.ui.AerobaticsScreen;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
@@ -10,6 +13,222 @@ import net.minecraft.util.Mth;
 import com.mojang.blaze3d.platform.InputConstants;
 
 final class DriftCheck {
+    private static int entered = -1;
+    private static float entrySpeed;
+    private static boolean rawThrottle;
+    static boolean surface(Minecraft mc, int t, String profile) {
+        var commands = mc.player.connection;
+        boolean nativeDrive = profile.endsWith("_native");
+        boolean raw = profile.endsWith("_raw");
+        if (t == 0) {
+            if (raw) {
+                if (!FlyMeApi.registerGroundControlProvider((ctx, sink) -> {
+                    if (!sink.requestDrift()) return false;
+                    sink.set(rawThrottle ? 1 : 0, 0, false, false);
+                    return true;
+                }, dev.flymetothemcoo.api.ProviderMetadata.of("aero_lab","Surface probe","1")))
+                    throw new AssertionError("raw provider registration");
+            } else if (!nativeDrive) AerobaticsClient.settings().groundEnabled = true;
+            commands.sendCommand("tp @s 0 -60 0 0 0");
+            commands.sendCommand("weather clear");
+            commands.sendCommand("forceload add -8 0 8 240");
+        }
+        if (t == 60) {
+            commands.sendCommand("fill -6 -61 -4 6 -61 119 minecraft:gray_concrete");
+            commands.sendCommand("fill -6 -61 120 6 -61 239 minecraft:" + (profile.startsWith("sand") ? "sand" : "gravel"));
+        }
+        if (t == 75) commands.sendCommand("flymetothemcoo proxy def ford_mustang_65:mustang_65");
+        if (t < 120) return false;
+        if (t > 400) throw new AssertionError("did not cross the surface");
+        if (raw) rawThrottle = true;
+        else if (nativeDrive) KeyMapping.get("key.flymetothemcoo.pitch_down").setDown(true);
+        else AerobaticsClient.controls().ground.drive.setDown(true);
+        var pose = FlyMeApi.currentVehicleAttitude().orElseThrow();
+        float v = FlyMeApi.currentGroundStatus().orElseThrow().forwardSpeedMps();
+        if (entered < 0 && pose.z() >= 120) {
+            entered = t;
+            entrySpeed = v;
+            if (v < 24 || Math.abs(pose.x()) > 4) throw new AssertionError("approach "+v+" x="+pose.x());
+        }
+        if (entered < 0) return false;
+        int elapsed = t - entered;
+        if (elapsed % 10 == 0) System.out.println("[LAB] "+profile+" tick="+elapsed+" z="+pose.z()+" v="+v);
+        if (elapsed == 20) {
+            Probe.shot(mc);
+            if (!profile.equals("gravel_stock") && v > entrySpeed - 2) throw new AssertionError("too little rolling loss");
+        }
+        if (v < 3 || v > entrySpeed + 2) throw new AssertionError("invalid transition "+v);
+        return elapsed >= 40;
+    }
+
+    private static int spunAt;
+    private static float maxSlip;
+    private static int handTicks, sustained, longest;
+    private static boolean sawLimit, sawSpin, handEntry, serverSpun;
+    private static final SlideMonitor monitor = new SlideMonitor();
+    private static final StringBuilder trace = new StringBuilder(
+            "tick,drive_key,right_key,hand_key,forward_mps,slip_deg,hand_active,drifting,reversing,grounded\n");
+
+    private static void record(int tick, GroundVehicleStatus car, boolean last) throws java.io.IOException {
+        var keys = AerobaticsClient.controls().ground;
+        trace.append(tick).append(',').append(keys.drive.isDown()).append(',').append(keys.steerRight.isDown())
+                .append(',').append(keys.handbrake.isDown()).append(',').append(car.forwardSpeedMps())
+                .append(',').append(car.driftAngleDeg()).append(',').append(car.handbraking())
+                .append(',').append(car.drifting()).append(',').append(car.reversing()).append(',').append(car.onGround()).append('\n');
+        if (last) java.nio.file.Files.writeString(java.nio.file.Path.of("drift.csv"), trace);
+    }
+
+    static boolean driftEntry(Minecraft mc, int t, boolean hand) throws java.io.IOException {
+        if (t == 0) {
+            var cfg = AerobaticsClient.settings();
+            cfg.groundEnabled = cfg.racingHud = true;
+            cfg.roadEsc = cfg.counterAssist = false;
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            mc.player.connection.sendCommand("weather clear");
+            mc.player.connection.sendCommand("flymetothemcoo proxy def ford_mustang_65:mustang_65");
+        }
+        if (t < 55) return false;
+        var car = FlyMeApi.currentGroundStatus().orElseThrow();
+        var keys = AerobaticsClient.controls().ground;
+        boolean pulling = hand && t >= 160 && t < 170;
+        keys.drive.setDown(!pulling && t < 250);
+        keys.steerRight.setDown(t >= 160 && t < 240);
+        keys.handbrake.setDown(pulling);
+        record(t,car,t==305);
+        float slip = Math.abs(car.driftAngleDeg());
+        if (!AerobaticsClient.driving() || !Float.isFinite(slip) || car.reversing())
+            throw new AssertionError("invalid drift sample at " + t);
+        if (t == 160 && (car.forwardSpeedMps()<18 || slip>2)) throw new AssertionError("entry speed or angle");
+        if (car.handbraking()) handTicks++;
+        if (car.handbraking() && car.drifting() && slip >= 8) handEntry = true;
+        if (hand && t < 160 && car.drifting()) throw new AssertionError("drift before handbrake");
+        if (t >= 160) maxSlip = Math.max(maxSlip, slip);
+        if (t >= 176 && t < 240 && car.drifting() && !car.handbraking() && slip >= 8 && car.forwardSpeedMps() > 7) {
+            longest = Math.max(longest, ++sustained);
+        } else sustained = 0;
+        if (t == 169 || t == 207 || t == 295) Probe.shot(mc);
+        if (t < 305) return false;
+        System.out.println("[LAB] drift entry: handTicks="+handTicks+" peak="+maxSlip+" sustained="+longest+" exit="+slip);
+        if (hand ? !handEntry || handTicks < 3 || handTicks > 16 : handTicks != 0) throw new AssertionError("wrong brake input");
+        if (longest < 20 || maxSlip < 15 || maxSlip >= 75 || slip > 4 || car.handbraking())
+            throw new AssertionError("slide or recovery");
+        return true;
+    }
+
+    static boolean spin(Minecraft mc, int t) throws java.io.IOException {
+        if (t == 0) {
+            var cfg = AerobaticsClient.settings();
+            cfg.groundEnabled = cfg.racingHud = true;
+            cfg.roadEsc = cfg.counterAssist = false;
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            mc.player.connection.sendCommand("flymetothemcoo proxy def ford_mustang_65:mustang_65");
+        }
+        if (t < 55) return false;
+        var keys = AerobaticsClient.controls().ground;
+        var car = FlyMeApi.currentGroundStatus().orElseThrow();
+        float slip = Math.abs(car.driftAngleDeg());
+        maxSlip = Math.max(maxSlip,slip);
+        var pose = FlyMeApi.currentVehicleAttitude().orElseThrow();
+        double speed = Math.hypot(pose.velocityX(),pose.velocityZ())*20;
+        var spin = GroundProvider.telemetry().serverSpin();
+        if (Boolean.TRUE.equals(spin)) serverSpun = true;
+        var motion = monitor.update(car.onGround(),car.reversing(),speed,car.forwardSpeedMps(),car.driftAngleDeg(),spin);
+        if (motion == SlideMonitor.State.LIMIT && !sawLimit) {
+            sawLimit = true;
+            Probe.shot(mc);
+        }
+        if (motion == SlideMonitor.State.SPIN) sawSpin = true;
+        if (spunAt == 0 && car.forwardSpeedMps() < -1 && !car.reversing()) spunAt = t;
+        keys.drive.setDown(spunAt == 0);
+        keys.steerRight.setDown(t >= 160 && spunAt == 0);
+        keys.handbrake.setDown(t >= 165 && spunAt == 0);
+        record(t,car,t==360);
+        if (t%10 == 0) System.out.println("[LAB] spin " + t + " forward=" + car.forwardSpeedMps() + " slip=" + slip);
+        if (spunAt > 0 && t == spunAt+2) Probe.shot(mc);
+        if (t == 290 && (spunAt == 0 || maxSlip < 75)) throw new AssertionError("no spin, peak=" + maxSlip);
+        if (t < 360) return false;
+        if (!sawLimit || !sawSpin || motion != SlideMonitor.State.NORMAL)
+            throw new AssertionError("missing slide warning, spin or recovery");
+        if (speed > .2 || Math.abs(car.forwardSpeedMps()) > .2f || car.reversing()) throw new AssertionError("failed to settle");
+        if (GroundProvider.supportsWheels() && (!serverSpun || !Boolean.FALSE.equals(spin)))
+            throw new AssertionError("server spin feedback or recovery missing");
+        System.out.println("[LAB] spun at " + spunAt + " peak=" + maxSlip + " server=" + serverSpun);
+        return true;
+    }
+
+    private static int absTicks, tcsTicks, wheelSamples;
+    private static long lastSample = -1;
+    static boolean assists(Minecraft mc, int t) {
+        var cfg = AerobaticsClient.settings();
+        var commands = mc.player.connection;
+        if (t == 0) {
+            cfg.groundEnabled = cfg.racingHud = cfg.roadTcs = cfg.roadAbs = true;
+            commands.sendCommand("tp @s 0 -60 0 0 0");
+            commands.sendCommand("forceload add -8 0 8 240");
+        }
+        if (t == 60) commands.sendCommand("fill -6 -61 -4 6 -61 239 minecraft:blue_ice");
+        if (t == 75) commands.sendCommand("flymetothemcoo proxy def ford_mustang_65:mustang_65");
+        if (t < 120) return false;
+        var keys = AerobaticsClient.controls().ground;
+        keys.drive.setDown(t < 215);
+        keys.footbrake.setDown(t >= 215 && t < 330);
+        var car = FlyMeApi.currentGroundStatus().orElseThrow();
+        int id = mc.player.getVehicle().getId();
+        var frame = FlyMeApi.getGroundWheelTelemetry(id, 1).orElse(null);
+        if (frame != null && frame.physicsTick() != lastSample) {
+            if (frame.entityId() != id || frame.physicsTick() < lastSample || frame.wheels().size() != 4
+                    || frame.wheels().get(0).driven() || !frame.wheels().get(2).driven()
+                    || FlyMeApi.getGroundWheelTelemetry(mc.player.getId(), 1).isPresent())
+                throw new AssertionError("invalid wheel feedback");
+            wheelSamples++;
+            lastSample = frame.physicsTick();
+        }
+        int flags = GroundProvider.interventions();
+        if ((flags & 1) != 0 && t > 215) absTicks++;
+        if ((flags & 2) != 0 && t < 215) tcsTicks++;
+        if (t % 20 == 0) System.out.println("[LAB] tyres " + t + " v=" + car.forwardSpeedMps()
+                + " frames=" + wheelSamples + " abs=" + absTicks + " tcs=" + tcsTicks);
+        if (car.reversing() || car.handbraking()) throw new AssertionError("wrong brake channel");
+        if (t == 215 && car.forwardSpeedMps() < 5) throw new AssertionError("TCS blocked acceleration");
+        if (t == 340) {
+            if (wheelSamples < 60 || absTicks == 0 || tcsTicks == 0 || Math.abs(car.forwardSpeedMps()) > .1)
+                throw new AssertionError("missing assists or failed to stop");
+            cfg.groundEnabled = false;
+            AerobaticsClient.changed();
+        }
+        if (t < 365) return false;
+        if (frame != null || GroundProvider.interventions() != 0) throw new AssertionError("stale wheel frame");
+        return true;
+    }
+
+    static boolean pedals(Minecraft mc, int t) {
+        if (t == 0) {
+            AerobaticsClient.settings().groundEnabled = true;
+            mc.player.connection.sendCommand("flymetothemcoo proxy def ford_mustang_65:mustang_65");
+        }
+        if (t < 55) return false;
+        if (!AerobaticsClient.driving()) throw new AssertionError("not driving");
+        var keys = AerobaticsClient.controls().ground;
+        var car = FlyMeApi.currentGroundStatus().orElseThrow();
+        if (t == 55 || t == 95 || t == 160 || t == 280) {
+            boolean held = t == 55 || t == 160;
+            KeyMapping.set(InputConstants.Type.KEYSYM.getOrCreate(340), held);
+            if (keys.footbrake.isDown() != held || keys.handbrake.isDown() || mc.options.keyShift.isDown())
+                throw new AssertionError("foot brake routing");
+        }
+        keys.drive.setDown(t >= 65 && t < 160);
+        keys.reverse.setDown(t >= 285 && t < 315);
+        if (t == 90 || t == 160 || t == 265 || t == 310)
+            System.out.println("[LAB] pedal " + t + " speed=" + car.forwardSpeedMps() + " charge=" + car.launchCharge());
+        if (t == 90 && (car.launchCharge() < .2f || car.handbraking())) throw new AssertionError("foot launch");
+        if (t == 160 && car.forwardSpeedMps() < 8) throw new AssertionError("no acceleration");
+        if (t > 165 && t < 280 && (car.reversing() || car.handbraking() || car.forwardSpeedMps() < -.05f))
+            throw new AssertionError("brake reversed or drifted");
+        if (t == 265 && Math.abs(car.forwardSpeedMps()) > .1f) throw new AssertionError("not stopped");
+        if (t == 310 && car.forwardSpeedMps() >= -.5f) throw new AssertionError("S reverse");
+        return t >= 316;
+    }
+
     static boolean drivePacks(Minecraft mc,int t) throws Exception {
         String[] ids={"jurassic_park_jeep:jurassic_park_jeep","silvia_s15:mona","ford_mustang_65:mustang_65","ford_mustang_65_race:mustang_65_race"};
         if(t==0) mc.player.connection.sendCommand("fill -35 -61 -35 35 -61 60 minecraft:stone");
@@ -101,7 +320,7 @@ final class DriftCheck {
             cfg.counterAssist=cfg.roadEsc=cfg.roadTcs=cfg.roadAbs=true;
             cfg.groundDrift=.85;
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-            mc.player.connection.sendCommand("flymetothemcoo proxy def ford_mustang_65_race:mustang_65_race");
+            mc.player.connection.sendCommand("flymetothemcoo proxy def ford_mustang_65:mustang_65");
         }
         if(t<60) return false;
         var keys=AerobaticsClient.groundBindings();
@@ -109,7 +328,7 @@ final class DriftCheck {
         keys[3].setDown(t>=171 && t<190);
         keys[4].setDown(t>=171 && t<177);
         keys[1].setDown(t>=211 && t<232);
-        if(t==200 && dev.mcoo.aerobatics.AerobaticsClient.serverEditor()
+        if(t==200 && !GroundProvider.telemetry().wheelFrame() && dev.mcoo.aerobatics.AerobaticsClient.serverEditor()
                 && (dev.mcoo.aerobatics.integration.GroundProvider.interventions()&3)!=0) throw new AssertionError("missing wheel data");
         if(t==220) cfg.roadEsc=cfg.counterAssist=false;
         if(t==235) cfg.roadAbs=cfg.roadTcs=false;
@@ -338,6 +557,14 @@ final class DriftCheck {
             var hostField = AerobaticsScreen.class.getDeclaredField("host");
             hostField.setAccessible(true);
             var host = (dev.hiore.adapter262.HiOreHost)hostField.get(mc.gui.screen());
+            var brakeKeys = AerobaticsClient.controls().ground;
+            var swap = host.scene().root().children().stream().filter(dev.hiore.components.OreButton.class::isInstance)
+                    .filter(w -> w.bounds().width() == 280).findFirst().orElseThrow();
+            GarageCheck.click(swap, .5f);
+            if (!brakeKeys.footbrake.matches(InputConstants.Type.KEYSYM.getOrCreate(t == 12 ? 32 : 340))
+                    || !brakeKeys.handbrake.matches(InputConstants.Type.KEYSYM.getOrCreate(t == 12 ? 340 : 32)))
+                throw new AssertionError("brake swap");
+            System.out.println("[LAB] swapped brakes: " + brakeKeys.footbrake.getTranslatedKeyMessage().getString());
             var sliders = host.scene().root().children().stream().filter(dev.hiore.components.OreSlider.class::isInstance)
                     .map(dev.hiore.components.OreSlider.class::cast).toList();
             if(sliders.size()!=4) throw new AssertionError("only curve and camera in driver settings");

@@ -5,6 +5,8 @@ import dev.flymetothemcoo.api.GroundVehicleStatus;
 import dev.flymetothemcoo.api.VehicleStatus;
 import dev.mcoo.aerobatics.AerobaticsClient;
 import dev.mcoo.aerobatics.control.DriftScore;
+import dev.mcoo.aerobatics.control.SlideMonitor;
+import net.minecraft.network.chat.Component;
 import dev.mcoo.aerobatics.integration.GroundProvider;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -16,6 +18,10 @@ public final class RacingHud {
     private static final Identifier DIGITS=Identifier.fromNamespaceAndPath(AerobaticsClient.MOD_ID,"textures/gui/road_digits.png");
     private static final int WHITE=0xffffffff, CYAN=0xff60e0f6, PINK=0xffff4274, GOLD=0xffffd357;
     private final DriftScore score=new DriftScore();
+    private final SlideMonitor slide = new SlideMonitor();
+    private SlideMonitor.State motion = SlideMonitor.State.NORMAL;
+    private static final Component LIMIT = Component.translatable("mcoo_like_jagger.ui.slide_limit");
+    private static final Component SPIN = Component.translatable("mcoo_like_jagger.ui.spin_out");
     private String owner;
     private boolean hidden,failed;
     private GroundVehicleStatus ground;
@@ -37,6 +43,8 @@ public final class RacingHud {
         owner=null;
         needle=0;
         score.reset();
+        slide.reset();
+        motion = SlideMonitor.State.NORMAL;
         ground=null;
         vehicle=null;
     }
@@ -76,7 +84,9 @@ public final class RacingHud {
         fuel=percent(v.fuelRatio());
         health=percent(v.healthRatio());
         angle=g.drifting() && Float.isFinite(g.driftAngleDeg()) ? Math.round(Math.abs(g.driftAngleDeg()))+"°":"--";
-        score.tick(g.drifting() && g.forwardSpeedMps()>0 && !g.reversing(),g.onGround(),displaySpeed,g.driftAngleDeg());
+        motion = slide.update(g.onGround(), g.reversing(), displaySpeed / 3.6, g.forwardSpeedMps(), g.driftAngleDeg(), telemetry.serverSpin());
+        if (motion == SlideMonitor.State.SPIN) score.breakChain();
+        else score.tick(g.drifting() && g.forwardSpeedMps()>0 && !g.reversing(),g.onGround(),displaySpeed,g.driftAngleDeg());
         chain=Long.toString(score.chain());
         total="TOTAL  "+score.total();
         award="+"+score.award();
@@ -132,7 +142,7 @@ public final class RacingHud {
             chip(gui,left,y+14,"DUR",health,vehicle.lowHealthAlert()?PINK:WHITE);
             int flags=interventions;
             int enabled=(cfg.roadAbs?1:0)|(cfg.roadTcs?2:0)|(cfg.roadEsc?4:0)|(cfg.counterAssist?8:0);
-            if (!GroundProvider.supportsWheels()) enabled &= ~3;
+            if (!GroundProvider.telemetry().wheelFrame()) enabled &= ~3;
             int x=-(Integer.bitCount(enabled)-1)*12;
             for(int i=0;i<AIDS.length;i++) {
                 if ((enabled & (1<<i))==0) continue;
@@ -154,6 +164,11 @@ public final class RacingHud {
     private void drawScore(GuiGraphicsExtractor gui) {
         int x=gui.guiWidth()/2, y=Math.max(21,gui.guiHeight()/8);
         var font=Minecraft.getInstance().font;
+        if (motion == SlideMonitor.State.SPIN) {
+            gui.centeredText(font, SPIN, x, y, PINK);
+            return;
+        }
+        if (motion == SlideMonitor.State.LIMIT) gui.centeredText(font, LIMIT, x, y+42, GOLD);
         if(score.grace()>0) {
             int width=font.width(chain)*2+9+font.width(multiplier)*2;
             int left=x-width/2;
