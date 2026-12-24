@@ -4,22 +4,22 @@
 
 [简体中文](README.md) · **English**
 
-**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.1.7**
+**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.1.8**
 
 Jagger is a client-side add-on for Fly Me to the Mcoo (FlyMe). Fly loops, hover a helicopter, or pilot a starship with a keyboard and mouse or a controller. On the ground, set up driver assists for each car and track your gears, RPM, and drift score on the race HUD.
 
-[Download 3.1.7](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.7%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
+[Download 3.1.8](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.8%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
 
 ## Getting started
 
-**Upgrading?** Close Minecraft and replace the old Jagger file in your client's `mods` folder with [mcoo-like-jagger-3.1.7+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.7%2B26.2/mcoo-like-jagger-3.1.7%2B26.2.jar). Your settings, vehicle profiles, and key bindings carry over. Skip the `-sources` archive.
+**Upgrading?** Close Minecraft and replace the old Jagger file in your client's `mods` folder with [mcoo-like-jagger-3.1.8+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.8%2B26.2/mcoo-like-jagger-3.1.8%2B26.2.jar). Your settings, vehicle profiles, and key bindings carry over. Skip the `-sources` archive.
 
 **First time?** Use Minecraft Java 26.2 and install one copy of each mod in the appropriate `mods` folder.
 
 | Where | What to install |
 | --- | --- |
 | Client runtime | Java 25, Fabric Loader ≥ 0.19.3, Fabric API ≥ 0.159.0 |
-| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, HiOre ≥ 26.53.62+26.2, Jagger 3.1.7 |
+| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, HiOre ≥ 26.53.62+26.2, Jagger 3.1.8 |
 | Multiplayer server | A compatible FlyMe build, its dependencies, and vehicle packs. **Install Jagger on the client only.** |
 | Optional extras | For controllers, install [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 and YACL. For flight instruments, install FlightAssistant Continued and its dependencies. |
 
@@ -149,7 +149,7 @@ Official vehicle packs declare `drivetrain` inside `ground`. For front- or rear-
 
 ## Aerobatics
 
-> **Controller changes in 3.1.7** With aerobatics enabled on a plane or starship, hold **LB** and move the right stick to look around. Release LB to resume tracking. Hold **RB** for an instant rear view. RB takes priority, so releasing it while holding LB returns to free look. Center the stick before resuming yaw or roll. Helicopters keep their shoulder buttons for yaw.
+> **Controller views in 3.1.8** In fixed-wing aerobatics, hold **LB** and move the right stick to look around, or hold **RB** to look back. Release both to resume tracking. Center the stick before resuming yaw. In a starship, move the right stick to look around and hold **R3** to look back. LB and RB control roll.
 
 Once you take the pilot's seat, Jagger handles aircraft types for which you enabled aerobatics. You can leave FlyMe's per-vehicle simulated flight switch off. **Simple flight assist** helps you level out by default. Turn it off for manual control of all three axes. Releasing the controls then preserves your attitude, subject to wind and FlyMe's limits.
 
@@ -190,8 +190,8 @@ Install the Droplet pack (`aerobatics:droplet`) in `config/flymetothemcoo/packs`
 | Take off | Hold Space for half a second | Hold A for half a second |
 | Thrust / slow to a hover, then reverse | W / S | RT / LT |
 | Boost | Hold Left Shift | B |
-| Steer / roll | Mouse / A and D | Left stick / right stick left and right (3.1.7+, previously LB and RB) |
-| Look around | Left Alt + mouse | Hold LB + right stick, or hold RB to look back (3.1.7+) |
+| Steer / roll | Mouse / A and D | Left stick / LB and RB |
+| Look around | Left Alt + mouse | Move the right stick to look around, or hold R3 to look back (3.1.8+) |
 | Move toward the ship's roof / floor | Space / Left Ctrl | A / X |
 | Strafe | Z toggles WASD translation | D-pad left/right. Hold L3 for fine adjustments with the right stick |
 

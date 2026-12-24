@@ -527,8 +527,8 @@ public final class PadCheck {
             String input = "";
             String[] codes={"LS-up","LS-down","LS-left","LS-right","RT","LT","RS-left","RS-right","RS-up","RS-down"};
             for(int i=0;i<values.length;i++) if(values[i]!=0) input+=codes[i]+"="+values[i]+" ";
-            if (elapsed>189 && elapsed<=209) input+="LB";
-            if (elapsed>194 && elapsed<=199) input+="RB";
+            if (elapsed>240 && elapsed<=255) input+="RB";
+            if (elapsed>255 && elapsed<=270) input+="LB";
             if (elapsed>270 && elapsed<=300) input+="B";
             lab.ShipCheck.frame(mc,elapsed,elapsed<=153?"normal":"pad",input.trim());
         }
@@ -590,8 +590,10 @@ public final class PadCheck {
                     && reaches("axis/right_stick_left", "star_view_left")
                     && reaches("axis/right_stick_right", "star_view_right")
                     && reaches("axis/right_trigger", "star_thrust") && reaches("axis/left_trigger", "star_brake")
-                    && reaches("button/left_shoulder", "star_look")
-                    && reaches("button/right_shoulder", "star_rear")
+                    && reaches("button/left_shoulder", "ship_roll_left")
+                    && reaches("button/right_shoulder", "ship_roll_right")
+                    && reaches("button/right_stick", "star_rear")
+                    && reaches("button/left_stick", "star_slide_mode")
                     && !reaches("axis/left_stick_left", "ship_steer_left"), "acro action routing");
             before = pose;
             axis(4, 1);
@@ -600,16 +602,30 @@ public final class PadCheck {
             check(forwardSpeed(pose)>30, "RT accelerates");
             axis(4,0);
             before=pose;
-            shoulder("left",true);
-            axis(7,.55f); axis(8,.35f);
+            axis(7,.55f);
         }
-        if (elapsed==194) { checkView(mc,77.6,true); shoulder("right",true); }
-        if (elapsed==199) { checkView(mc,180,false); shoulder("right",false); }
-        if (elapsed==209) { checkView(mc,77.6,true); shoulder("left",false); }
+        if (elapsed == 196) {
+            checkView(mc, .55*145, false);
+            var rear = input("button/right_stick");
+            dispatch.accept(new LogicalSignal.ButtonPress(System.nanoTime(), rear));
+        }
+        if (elapsed == 204) {
+            checkView(mc, 180, false);
+            check(PadInput.read(IDLE,2,.15).roll()==0, "R3 must not roll");
+            var rear = input("button/right_stick");
+            dispatch.accept(new LogicalSignal.ButtonRelease(System.nanoTime(), rear));
+        }
+        if (elapsed == 209) {
+            checkView(mc, .55*145, false);
+            check(forwardSpeed(pose)>40 && Math.abs(pose.yaw()-before.yaw())<1 && Math.abs(pose.roll())<1,"cruise and look");
+            dispatch.accept(new LogicalSignal.ButtonPress(System.nanoTime(), input("button/left_stick")));
+        }
+        if (elapsed == 214) {
+            checkView(mc, 0, false);
+            dispatch.accept(new LogicalSignal.ButtonRelease(System.nanoTime(), input("button/left_stick")));
+        }
         if (elapsed == 218) {
-            checkView(mc,0,false);
-            check(forwardSpeed(pose)>40 && Math.abs(pose.yaw()-before.yaw())<1 && Math.abs(pose.roll())<2,"cruise and look");
-            axis(8,0);
+            checkView(mc, 0, false);
             axis(7,0);
             before = pose;
             axis(3, .75f);
@@ -621,18 +637,19 @@ public final class PadCheck {
                     "left stick changes pitch and yaw");
             axis(3, 0);
             axis(1, 0);
-            axis(7,1);
-            check(PadInput.read(IDLE,2,.15).roll()>.9,"right stick roll");
+            shoulder("right", true);
+            var input = PadInput.read(IDLE, 2, .15);
+            check(input.roll() > .9, "RB supplies a positive roll input");
         }
         if (elapsed == 255) {
-            check(pose.roll()>8,"right stick rolls the server airframe");
-            axis(7,0);
-            axis(6,1);
-            check(PadInput.read(IDLE,2,.15).roll()<-.9,"reverse roll");
+            check(pose.roll() > 8, "RB rolls the server airframe");
+            shoulder("right", false);
+            shoulder("left", true);
+            check(PadInput.read(IDLE, 2, .15).roll() < -.9, "LB supplies a negative roll input");
         }
-        lab.ShipCheck.reversal(elapsed-255,"stick");
+        lab.ShipCheck.reversal(elapsed-255,"RB-LB");
         if (elapsed == 270) {
-            axis(6,0);
+            shoulder("left", false);
             dispatch.accept(new LogicalSignal.ButtonPress(System.nanoTime(), input("button/east")));
         }
         if (elapsed == 300) {

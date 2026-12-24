@@ -97,7 +97,6 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
         PLANE_REAR(FLIGHT),
         PLANE_VIEW_UP(HEADING),
         PLANE_VIEW_DOWN(HEADING),
-        STAR_LOOK(SHIP_ACRO),
         STAR_REAR(SHIP_ACRO);
 
         final Identifier layer;
@@ -209,22 +208,21 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
 
     private SpaceshipControls.ShipView view = SpaceshipControls.ShipView.IDLE;
     private FlightProvider.PadView padView;
-    private boolean awaitCenter;
-    private boolean wasShip;
+    private boolean awaitShipCenter;
+    private boolean awaitPlaneCenter;
 
-    // Share the horizontal stick with yaw/roll. Releasing a shoulder while the
+    // Share the airplane horizontal stick with yaw. Releasing a shoulder while the
     // stick is deflected must not turn the vehicle until the stick centers.
-    private boolean viewStick(Controller c, boolean ship, float x, float y, boolean fine) {
-        boolean rear = axis(c, ship ? STAR_REAR : PLANE_REAR) > .5f;
-        boolean look = axis(c, ship ? STAR_LOOK : PLANE_LOOK) > .5f;
+    private boolean planeViewStick(Controller c, float x, float y) {
+        boolean rear = axis(c, PLANE_REAR) > .5f;
+        boolean look = axis(c, PLANE_LOOK) > .5f;
         double radius = Math.hypot(x, y);
         if (rear || look) {
             float gain = radius > .1 ? (float)((Math.min(1, radius) - .1) / (.9 * radius)) : 0;
             padView = new FlightProvider.PadView(rear, x * gain * 150, y * gain * 65);
         }
-        awaitCenter = rear || look || fine || (ship == wasShip && awaitCenter && radius > .08);
-        wasShip = ship;
-        return awaitCenter;
+        awaitPlaneCenter = rear || look || awaitPlaneCenter && radius > .08;
+        return awaitPlaneCenter;
     }
 
     private PadInput read(ControlifyApi api) {
@@ -242,19 +240,19 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
             }
             float x = axis(c, STAR_VIEW_RIGHT)-axis(c, STAR_VIEW_LEFT), y = axis(c, STAR_VIEW_DOWN)-axis(c, STAR_VIEW_UP);
             boolean slide = axis(c, STAR_SLIDE_MODE) > .5f;
-            boolean blocked = viewStick(c, true, x, y, slide);
-            slide &= padView == null;
+            if (axis(c, STAR_REAR) > .5f) {
+                padView = new FlightProvider.PadView(true, 0, 0);
+            }
+            // Releasing L3 before centering must not swing the camera sideways.
+            awaitShipCenter = slide || awaitShipCenter && Math.hypot(x,y) > .08;
             double radius = Math.hypot(x,y);
             float scale = slide && radius > .08 ? (float)(.45*Math.pow((Math.min(1,radius)-.08)/.92,1.5)/radius) : 0;
-            view = new SpaceshipControls.ShipView(axis(c, STAR_BOOST)>.5f,x*scale,-y*scale);
-            float bank = axis(c, SHIP_ROLL_RIGHT) - axis(c, SHIP_ROLL_LEFT);
-            if (blocked) bank = 0;
-            else if (bank == 0 && Math.abs(x) > .08f) bank = Math.copySign((Math.abs(x) - .08f) / .92f, x);
-            return new PadInput(axis(c, SHIP_PITCH_DOWN),axis(c, SHIP_PITCH_UP),Math.max(0,-bank),Math.max(0,bank),axis(c, STAR_RISE),axis(c, STAR_SINK),
+            view = new SpaceshipControls.ShipView(awaitShipCenter ? 0 : x,awaitShipCenter ? 0 : y,axis(c, STAR_BOOST)>.5f,x*scale,-y*scale);
+            return new PadInput(axis(c, SHIP_PITCH_DOWN),axis(c, SHIP_PITCH_UP),axis(c, SHIP_ROLL_LEFT),axis(c, SHIP_ROLL_RIGHT),axis(c, STAR_RISE),axis(c, STAR_SINK),
                     axis(c, SHIP_YAW_LEFT),axis(c, SHIP_YAW_RIGHT),axis(c, SHIP_STRAFE_LEFT),axis(c, SHIP_STRAFE_RIGHT),axis(c, STAR_THRUST),axis(c, STAR_BRAKE));
         }
         float left = axis(c, YAW_LEFT), right = axis(c, YAW_RIGHT);
-        if (viewStick(c, false, right-left, axis(c, PLANE_VIEW_DOWN)-axis(c, PLANE_VIEW_UP), false))
+        if (planeViewStick(c, right-left, axis(c, PLANE_VIEW_DOWN)-axis(c, PLANE_VIEW_UP)))
             left = right = 0;
         return new PadInput(axis(c, DOWN), axis(c, UP), axis(c, LEFT), axis(c, RIGHT),
                 axis(c, INCREASE), axis(c, DECREASE), left, right, axis(c, STRAFE_LEFT), axis(c, STRAFE_RIGHT));

@@ -1,5 +1,9 @@
 # Mcoo Like Jagger 本地验收记录
 
+## 3.1.8 · 航天器手柄布局
+
+使用 FlyMe 26.76.152 和 Controlify 模拟手柄跑 `droplet_pad`、`plane_pad`。航天器回放检查右摇杆环顾、按住 R3 后视、松开 R3 恢复环顾、L3 平移期间取消环顾、恢复 LB/RB 横滚与反向滚转。固定翼继续检查肩键视角及松开后的偏航恢复。未连接实体手柄。
+
 ## 3.1.7 · 手柄环顾与后视
 
 运行 `tools/probe/compile.ps1` 后，将 `LAB_SPIN_PR` 指向 FlyMe 26.76.152 安装包，再运行 `python tools/probe/run.py plane_pad droplet_pad road_pad heli_pad`。使用单人集成服、Controlify 4.1.0 的真实动作分发与模拟手柄输入。未接实体手柄。

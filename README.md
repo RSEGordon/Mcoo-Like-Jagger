@@ -4,22 +4,22 @@
 
 **简体中文** · [English](README.en.md)
 
-**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.1.7**
+**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.1.8**
 
 Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄飞特技、开直升机、驾驶航天器，也可以给每辆车单独设置驾驶辅助，在赛车仪表上看挡位、转速和漂移得分。
 
-[下载 3.1.7](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.7%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
+[下载 3.1.8](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.8%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
 
 ## 安装与首次使用
 
-**已经装过 Jagger？** 关闭游戏，用 [mcoo-like-jagger-3.1.7+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.7%2B26.2/mcoo-like-jagger-3.1.7%2B26.2.jar) 替换客户端 `mods` 中的旧版。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
+**已经装过 Jagger？** 关闭游戏，用 [mcoo-like-jagger-3.1.8+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.8%2B26.2/mcoo-like-jagger-3.1.8%2B26.2.jar) 替换客户端 `mods` 中的旧版。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
 
 **第一次安装？** 先确认游戏版本为 Minecraft Java 26.2，再准备以下组件。每个模组只保留一个版本。
 
 | 位置 | 需要安装 |
 | --- | --- |
 | 客户端运行环境 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0 |
-| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.1.7 |
+| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.1.8 |
 | 多人服务器 | 兼容的 FlyMe、对应依赖和载具包。**Jagger 只装在客户端** |
 | 可选扩展 | 手柄用 [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 和 YACL。飞行仪表可用 FlightAssistant Continued 及其依赖 |
 
@@ -147,7 +147,7 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 
 ## 特技飞行
 
-> **3.1.7 手柄操作**　固定翼和航天器开启特技模式后，按住 **LB** 用右摇杆环顾，松开恢复跟随。按住 **RB** 直接看正后方。两键同时按下时优先后视，松开 RB 可继续环顾。右摇杆回中后才恢复偏航或横滚。直升机仍用肩键控制脚舵。
+> **3.1.8 手柄视角**　固定翼开启特技模式后，按住 **LB** 用右摇杆环顾，按住 **RB** 看正后方。两个键都松开后恢复跟随，右摇杆回中才恢复偏航。航天器用右摇杆直接环顾，按住 **R3** 后视，肩键继续控制横滚。
 
 取得驾驶权后，Jagger 会接管已开启特技模式的机型，无需再开 FlyMe 的实例模拟飞行。默认开启的「简易特技辅助」会帮助回正。关闭后可手动控制三轴，松键时保留当前姿态，仍受风和平台限制。
 
@@ -188,8 +188,8 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 | 起飞 | 长按空格半秒 | 长按 A 半秒 |
 | 推进 / 减速至悬停后倒车 | W / S | RT / LT |
 | 加力 | 按住左 Shift | B |
-| 转向 / 横滚 | 鼠标 / A、D | 左摇杆 / 右摇杆左右（3.1.7 起，旧版为 LB、RB） |
-| 环顾 | 左 Alt + 鼠标 | 按住 LB + 右摇杆，按住 RB 后视（3.1.7 起） |
+| 转向 / 横滚 | 鼠标 / A、D | 左摇杆 / LB、RB |
+| 环顾 | 左 Alt + 鼠标 | 右摇杆环顾，按住 R3 后视（3.1.8 起） |
 | 沿机身升降 | 空格 / 左 Ctrl | A / X |
 | 平移 | Z 切换 WASD 平移 | 十字键左右横移，按住 L3 用右摇杆微调 |
 
