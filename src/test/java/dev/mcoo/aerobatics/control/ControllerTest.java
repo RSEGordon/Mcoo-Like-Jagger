@@ -25,6 +25,7 @@ public final class ControllerTest {
         delayedHeading();
         resetAndFreeLook();
         trimAndInversion();
+        planePitchBand();
         gradualRecovery();
         rotorSafety();
         hoverHeadingAndRecapture();
@@ -368,14 +369,14 @@ public final class ControllerTest {
     private static void trimAndInversion() {
         var controller = new FlightController();
         var oneAxis = sample(controller, attitude(0, 35, 95), PLANE, new Input(1, 1, 0, 0, false), true);
-        check(oneAxis.throttle() == 1 && oneAxis.pitch() == 1 && oneAxis.roll() < 0,
+        check(oneAxis.throttle() == 1 && oneAxis.pitch() == 1 && oneAxis.roll() > 0,
                 "pitch override, independent roll");
         var otherAxis = sample(controller, attitude(0, 35, 95), PLANE, new Input(-1, 0, 1, 0, false), true);
         check(otherAxis.throttle() == -1 && otherAxis.pitch() < 0 && otherAxis.roll() == 1,
                 "roll override, independent pitch");
         float a = sample(controller, attitude(0, 0, 179.9f), PLANE, IDLE, true).roll();
         float b = sample(controller, attitude(0, 0, -179.9f), PLANE, IDLE, true).roll();
-        check(a < 0 && b < 0, "deterministic recovery near inverted");
+        check(a > 0 && b < 0, "approach inverted from either side");
         float pitch = 35, roll = 179;
         // Allow the intentionally slower recovery to converge from an inverted airframe.
         for (int i = 0; i < 160; i++) {
@@ -385,7 +386,47 @@ public final class ControllerTest {
             roll += PLANE.rollRate() * frame.roll();
             check(frame.throttle() == 0 && frame.yaw() == 0, "level must preserve throttle and heading");
         }
-        check(Math.abs(pitch + 3) < 0.06 && Math.abs(roll) < 0.06, "trimmed attitude");
+        check(Math.abs(pitch - 12) < 0.06 && Math.abs(roll - 180) < 0.06, "recovery stops at trimmed band edge");
+        scenarios++;
+    }
+
+    private static void planePitchBand() {
+        var body = new FlightControlCapabilities("id", "AIRPLANE", true, 5, 4, 4.5f, 180, 180, true);
+        var controller = new FlightController();
+        for (var caps : new FlightControlCapabilities[] {PLANE, body}) {
+            for (int sign : new int[] {-1, 1}) {
+                var outside = sample(controller, attitude(0, sign * 16, 0), caps, IDLE, true);
+                check(Math.abs(outside.pitch() * caps.pitchRate() + sign * .085) < .001,
+                        "correct only excess pitch");
+                for (int angle : new int[] {15, 8}) {
+                    var frame = sample(controller, attitude(0, sign * angle, 45), caps, IDLE, true);
+                    check(frame.pitch() == 0 && frame.roll() < 0, "level wings without pitch input");
+                }
+                check(controller.sample(attitude(0, sign * 20, 0), caps, null, IDLE,
+                        true, .15, .16, .45, sign * 5).pitch() == 0, "band follows trim");
+            }
+        }
+        for (var caps : new FlightControlCapabilities[] {PLANE, body}) {
+            for (int sign : new int[] {-1, 1}) {
+                controller.reset();
+                for (int angle : new int[] {80, 92, 96, 88, 84}) {
+                    var frame = sample(controller, attitude(0, 10, sign * angle), caps, IDLE, true);
+                    boolean inverted = angle == 96 || angle == 88;
+                    check(frame.pitch() == 0 && (inverted ? 1 : -1) * frame.roll() * sign > 0,
+                            "knife-edge hysteresis at " + angle);
+                }
+                var stable = sample(controller, attitude(0, -12, sign * 180), caps, IDLE, true);
+                check(stable.pitch() == 0 && stable.roll() == 0, "steady inverted");
+            }
+        }
+        check(sample(controller, attitude(0, 25, 180), body, IDLE, true).pitch() > 0,
+                "inverted body pitch corrects toward the band");
+        check(sample(controller, attitude(0, 170, 0), body, IDLE, true).roll() == 0,
+                "inverted after half loop");
+        var folded = sample(controller, attitude(0, 170, 150), body, IDLE, true);
+        check(folded.pitch() == 0 && folded.roll() > 0, "normalize before applying pitch band");
+        check(FlightController.levelBody(attitude(0, 8, 0), body, 0, 0, 0).pitch() < 0,
+                "exact leveling remains available for landing");
         scenarios++;
     }
 

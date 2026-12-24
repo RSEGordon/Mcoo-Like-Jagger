@@ -362,6 +362,8 @@ final class BodyFlightCheck {
         return false;
     }
 
+    private static int halfRollReleased, halfRolls;
+
     static boolean planeFeel(Minecraft client, int t) {
         var keys = AerobaticsClient.bindings();
         var freeLook = KeyMapping.get("key.flymetothemcoo.free_look");
@@ -437,8 +439,33 @@ final class BodyFlightCheck {
             check(recoveryStep >= 0 && recoveryStep < 5, "first five recovery ticks move " + recoveryStep);
         }
         if (t == 251) {
-            check(Math.abs(pose().pitch()) < 2, "softer recovery still levels, final pitch=" + pose().pitch());
-            return true;
+            check(Math.abs(pose().pitch() + 15) < 1, "recovery stops at pitch boundary " + pose().pitch());
+        }
+        keys[0].setDown(t >= 252 && t < 255);
+        keys[3].setDown(t >= 264 && t < 275);
+        if (t == 274) {
+            originalPitch = pose().pitch();
+            check(Math.abs(originalPitch) > 2 && Math.abs(originalPitch) < 14 && Math.abs(pose().roll()) > 10,
+                    "bank inside pitch band " + originalPitch + " / " + pose().roll());
+        }
+        if (t == 360) {
+            check(Math.abs(pose().roll()) < 1 && Math.abs(pose().pitch() - originalPitch) < 1,
+                    "wings level with pitch retained " + pose().pitch() + " / " + pose().roll());
+        }
+        if (t > 360) {
+            boolean invert = halfRolls == 0;
+            double bank = Math.abs(pose().roll());
+            double remaining = invert ? 180 - bank : bank;
+            if (halfRollReleased == 0) {
+                keys[3].setDown(remaining > 45);
+                if (remaining <= 45) halfRollReleased = t;
+            } else if (t - halfRollReleased >= 95) {
+                check(remaining < 1 && Math.abs(pose().pitch() - originalPitch) < 1,
+                        "half roll " + (invert ? "inverted" : "upright") + " pitch=" + pose().pitch()
+                                + " bank=" + pose().roll());
+                halfRollReleased = 0;
+                if (++halfRolls == 2) return true;
+            }
         }
         return false;
     }

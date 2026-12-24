@@ -260,7 +260,7 @@
   "mcoo_like_jagger.ui.sensitivity": "鼠标偏航与俯仰灵敏度",
   "mcoo_like_jagger.ui.response": "鼠标响应",
   "mcoo_like_jagger.ui.damping": "鼠标阻尼",
-  "mcoo_like_jagger.ui.trim": "固定翼巡航俯仰角",
+  "mcoo_like_jagger.ui.trim": "巡航俯仰角（±15° 内不回正）",
   "mcoo_like_jagger.ui.stick_curve": "摇杆曲线（正值柔和）",
   "mcoo_like_jagger.ui.reset_tuning": "恢复默认参数",
   "mcoo_like_jagger.ui.reset_keys": "恢复默认按键",

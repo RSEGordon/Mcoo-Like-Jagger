@@ -149,6 +149,10 @@ Official vehicle packs declare `drivetrain` inside `ground`. For front- or rear-
 
 ## Aerobatics
 
+**Fixed-wing assist in 3.1.9** With Simple flight assist on, releasing the controls levels the wings upright or inverted. On aircraft with full roll authority, roll at least 95° in either direction and release to settle upside down. Keep rolling until the bank angle is within 85° of upright and release to return upright. Between 85° and 95°, the assist keeps its previous target.
+
+In either orientation, the assist leaves pitch alone within 15° of cruise trim and gently corrects steeper angles to the nearest edge of that range. At default trim, releasing at 10° nose-up leaves pitch alone, while releasing at 25° nose-up brings the nose back to about 15° up. The assist does not hold altitude.
+
 > **Controller views in 3.1.8** In fixed-wing aerobatics, hold **LB** and move the right stick to look around, or hold **RB** to look back. Release both to resume tracking. Center the stick before resuming yaw. In a starship, move the right stick to look around and hold **R3** to look back. LB and RB control roll.
 
 Once you take the pilot's seat, Jagger handles aircraft types for which you enabled aerobatics. You can leave FlyMe's per-vehicle simulated flight switch off. **Simple flight assist** helps you level out by default. Turn it off for manual control of all three axes. Releasing the controls then preserves your attitude, subject to wind and FlyMe's limits.
@@ -261,7 +265,7 @@ Jagger saves settings in `config/mcoo_like_jagger.json`. Minecraft and Controlif
 | sensitivity | 0.15 | Mouse yaw and pitch target change, 0.01–1.00 degrees per pixel |
 | response | 0.16 | Mouse yaw and pitch response, 0.05–0.30 |
 | damping | 0.45 | Mouse yaw and pitch damping, 0.10–0.85 |
-| trim | 0 | Fixed-wing reference pitch, −15° to 15°. Positive pitches down |
+| trim | 0 | Center of the fixed-wing pitch band, −15° to 15°. Positive pitches down |
 | stickCurve | 0 | Controlify stick response, −1 to +1. Zero is linear. Positive softens small inputs |
 | cameraRight | 0 | Third-person horizontal offset, −8 to +8 blocks. Positive moves right |
 | cameraUp | 0 | Third-person vertical offset, −8 to +8 blocks. Positive moves up |

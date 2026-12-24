@@ -72,7 +72,8 @@ public final class FlightController {
     private final AutoHoverController hover = new AutoHoverController();
     private String instance;
     private String profile;
-    private int recoveryDirection;
+    private enum Wings { UPRIGHT, INVERTED }
+    private Wings wings;
     private float recoveryPitch, recoveryRoll;
 
     public static boolean supports(FlightControlCapabilities c) {
@@ -88,7 +89,7 @@ public final class FlightController {
 
     public void reset() {
         instance = profile = null;
-        recoveryDirection = 0;
+        wings = null;
         recoveryPitch = recoveryRoll = 0;
         heading.reset();
         mousePitch.reset();
@@ -140,7 +141,7 @@ public final class FlightController {
         float pitch = in.pitch();
         float roll = in.roll();
         if (!assist || mode == Mode.SPACESHIP) {
-            recoveryDirection = 0;
+            wings = null;
             recoveryPitch = recoveryRoll = 0;
             hover.reset();
             return new Frame(throttle, yaw, pitch, roll, "MANUAL");
@@ -161,35 +162,34 @@ public final class FlightController {
             return "HELICOPTER".equals(profile) && !ctx.onGround() ? easeRecovery(hoverFrame, in, .55f) : hoverFrame;
         }
         if (ctx.onGround()) {
-            recoveryDirection = 0;
+            wings = null;
             recoveryPitch = recoveryRoll = 0;
             return new Frame(throttle, yaw, pitch, roll, "GROUND");
         }
+        boolean folded = bodyAxes && Math.abs(ctx.pitch()) > 90;
+        double bank = wrap(ctx.roll() + (folded ? 180 : 0));
+        double angle = Math.abs(bank);
+        // Track the crossing even while rolling manually. Keep the last target near knife-edge.
+        if (caps.rollLimit() < 180 || angle <= 85) wings = Wings.UPRIGHT;
+        else if (angle >= 95) wings = Wings.INVERTED;
+        else if (wings == null) wings = angle > 90 ? Wings.INVERTED : Wings.UPRIGHT;
+
+        boolean inverted = wings == Wings.INVERTED;
+        double rollError = wrap((inverted ? 180 : 0) - bank);
+        double limit = Math.min(15, caps.pitchLimit());
+        double currentPitch = folded ? wrap(180 - ctx.pitch()) : ctx.pitch();
+        double error = pitchError(setting(trim, -limit, limit, 0), currentPitch, PLANE_PITCH_BAND);
         if (bodyAxes) {
             // Let a held body rotation complete its maneuver without the other axis leveling it.
             if (in.pitchHeld() || in.rollHeld()) {
                 recoveryPitch = recoveryRoll = 0;
                 return new Frame(throttle, yaw, pitch, roll, "MANUAL");
             }
-            return easeRecovery(levelBody(ctx, caps, throttle, yaw, setting(trim, -15, 15, 0)), in, .65f);
+            // Body pitch acts in the opposite world direction when upside down.
+            return easeRecovery(bodyCorrection(caps, throttle, yaw, inverted ? -error : error, rollError), in, .65f);
         }
-        if (!in.pitchHeld()) {
-            double limit = Math.min(15, caps.pitchLimit());
-            pitch = level(setting(trim, -limit, limit, 0) - ctx.pitch(), caps.pitchRate());
-        }
-        if (!in.rollHeld()) {
-            double error = wrap(-ctx.roll());
-            // Keep the chosen recovery direction through quantisation noise around inverted.
-            if (Math.abs(error) > 174) {
-                if (recoveryDirection == 0) recoveryDirection = error < 0 ? -1 : 1;
-                error = recoveryDirection * Math.abs(error);
-            } else {
-                recoveryDirection = 0;
-            }
-            roll = level(error, caps.rollRate());
-        } else {
-            recoveryDirection = 0;
-        }
+        if (!in.pitchHeld()) pitch = level(error, caps.pitchRate());
+        if (!in.rollHeld()) roll = level(rollError, caps.rollRate());
         return easeRecovery(new Frame(throttle, yaw, pitch, roll, "LEVEL"), in, .65f);
     }
 
@@ -206,15 +206,26 @@ public final class FlightController {
         return Math.copySign(Math.min(Math.abs(target), Math.min(limit, magnitude + .09f)), target);
     }
 
+    private static final double PLANE_PITCH_BAND = 15;
+
+    private static double pitchError(double trim, double pitch, double band) {
+        double error = trim - pitch;
+        return error - Math.clamp(error, -band, band);
+    }
+
     public static Frame levelBody(FlightSimContext ctx, FlightControlCapabilities caps,
                                    float throttle, float yaw, double trim) {
-        double pitch = ctx.pitch(), bank = ctx.roll();
-        if (Math.abs(pitch) > 90) {
-            pitch = wrap(180 - pitch);
-            bank = wrap(bank + 180);
-        }
-        // Rz(-bank) Rx(trim-pitch) is the rotation to level in the current body frame.
-        double p = Math.toRadians(trim - pitch) / 2, r = Math.toRadians(-bank) / 2;
+        boolean folded = Math.abs(ctx.pitch()) > 90;
+        double pitch = folded ? wrap(180 - ctx.pitch()) : ctx.pitch();
+        double bank = folded ? wrap(ctx.roll() + 180) : ctx.roll();
+        return bodyCorrection(caps, throttle, yaw, trim - pitch, -bank);
+    }
+
+    private static Frame bodyCorrection(FlightControlCapabilities caps, float throttle, float yaw,
+                                        double pitchError, double rollError) {
+        // Rz(roll correction) Rx(pitch correction) in the current body frame.
+        double p = Math.toRadians(pitchError) / 2;
+        double r = Math.toRadians(rollError) / 2;
         double x = Math.sin(p) * Math.cos(r), z = Math.cos(p) * Math.sin(r);
         double w = Math.cos(p) * Math.cos(r);
         double sin = Math.sqrt(Math.max(0, 1 - w*w));

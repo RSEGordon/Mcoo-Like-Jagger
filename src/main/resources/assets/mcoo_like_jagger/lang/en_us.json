@@ -260,7 +260,7 @@
   "mcoo_like_jagger.ui.sensitivity": "Mouse yaw and pitch sensitivity",
   "mcoo_like_jagger.ui.response": "Mouse response",
   "mcoo_like_jagger.ui.damping": "Mouse damping",
-  "mcoo_like_jagger.ui.trim": "Cruise pitch (fixed-wing)",
+  "mcoo_like_jagger.ui.trim": "Cruise pitch (±15° free)",
   "mcoo_like_jagger.ui.stick_curve": "Stick curve (+ softer)",
   "mcoo_like_jagger.ui.reset_tuning": "Reset controls",
   "mcoo_like_jagger.ui.reset_keys": "Reset keys",
