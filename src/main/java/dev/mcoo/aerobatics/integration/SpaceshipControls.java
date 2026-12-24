@@ -105,18 +105,16 @@ final class SpaceshipControls {
         axes.setShipProgram(ship.program(landTicks,descending,agl));
         if (SHIP_CAMERA) {
             if (boost && cursor.drive() > 0) axes.boostSpaceship();
-            float x = extra.x(), y = extra.y();
-            boolean looking = Math.hypot(x,y) > .08;
             float kick = ship.cameraKick() * (first ? .55f : 1f);
-            camera.setShipLook(observing ? frame.lookYaw() : looking ? x*145 : 0,
-                    observing ? frame.lookPitch() : looking ? y*65 : kick + (first ? 0 : cursor.lagY()));
+            camera.setShipLook(observing ? frame.lookYaw() : 0,
+                    observing ? frame.lookPitch() : kick + (first ? 0 : cursor.lagY()));
             camera.setThirdPersonOffset((float)settings.cameraRight,(float)settings.cameraUp,
                     (float)settings.cameraDistance + cursor.distance());
         }
     }
 
-    public record ShipView(float x,float y,boolean boost,float slide,float lift) {
-        public static final ShipView IDLE = new ShipView(0,0,false,0,0);
+    public record ShipView(boolean boost,float slide,float lift) {
+        public static final ShipView IDLE = new ShipView(false,0,0);
     }
     static java.util.function.Supplier<ShipView> viewSource = () -> ShipView.IDLE;
 

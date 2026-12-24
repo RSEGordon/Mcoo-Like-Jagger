@@ -125,6 +125,9 @@ public final class Probe implements ClientModInitializer {
                 if (DriftCheck.weather(mc,t)) stop(mc);
             } else if (PROFILE.equals("drift")) {
                 if (DriftCheck.step(mc,t)) stop(mc);
+            } else if (PROFILE.equals("plane_pad")) {
+                if ((Boolean)Class.forName("lab.pad.PadCheck").getMethod("plane", Minecraft.class, int.class)
+                        .invoke(null, mc, t)) stop(mc);
             } else if (PROFILE.equals("road_pad")) {
                 if ((Boolean)Class.forName("lab.pad.PadCheck").getMethod("road", Minecraft.class, int.class)
                         .invoke(null, mc, t)) stop(mc);

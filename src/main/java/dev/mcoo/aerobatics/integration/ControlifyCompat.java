@@ -92,7 +92,13 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
         HELI_VIEW_U(HELI),
         HELI_VIEW_D(HELI),
         ROAD_SHIFT_UP(ROAD),
-        ROAD_SHIFT_DOWN(ROAD);
+        ROAD_SHIFT_DOWN(ROAD),
+        PLANE_LOOK(FLIGHT),
+        PLANE_REAR(FLIGHT),
+        PLANE_VIEW_UP(HEADING),
+        PLANE_VIEW_DOWN(HEADING),
+        STAR_LOOK(SHIP_ACRO),
+        STAR_REAR(SHIP_ACRO);
 
         final Identifier layer;
         final String path;
@@ -145,6 +151,7 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
                         .layer(action.layer).build()));
             }
             PadInput.attach(() -> read(ControlifyApi.get()));
+            FlightProvider.padViewSource = () -> padView;
             SpaceshipControls.viewSource = () -> view;
             HelicopterControls.heliSource = () -> readHeli(ControlifyApi.get());
             if (AerobaticsClient.groundAvailable()) GroundProvider.attach(() -> readRoad(ControlifyApi.get()));
@@ -201,9 +208,27 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
     }
 
     private SpaceshipControls.ShipView view = SpaceshipControls.ShipView.IDLE;
+    private FlightProvider.PadView padView;
     private boolean awaitCenter;
+    private boolean wasShip;
+
+    // Share the horizontal stick with yaw/roll. Releasing a shoulder while the
+    // stick is deflected must not turn the vehicle until the stick centers.
+    private boolean viewStick(Controller c, boolean ship, float x, float y, boolean fine) {
+        boolean rear = axis(c, ship ? STAR_REAR : PLANE_REAR) > .5f;
+        boolean look = axis(c, ship ? STAR_LOOK : PLANE_LOOK) > .5f;
+        double radius = Math.hypot(x, y);
+        if (rear || look) {
+            float gain = radius > .1 ? (float)((Math.min(1, radius) - .1) / (.9 * radius)) : 0;
+            padView = new FlightProvider.PadView(rear, x * gain * 150, y * gain * 65);
+        }
+        awaitCenter = rear || look || fine || (ship == wasShip && awaitCenter && radius > .08);
+        wasShip = ship;
+        return awaitCenter;
+    }
 
     private PadInput read(ControlifyApi api) {
+        padView = null;
         view = SpaceshipControls.ShipView.IDLE;
         if (!api.currentInputMode().isController()) return null;
         Controller c = api.getCurrentController().orElse(null);
@@ -217,15 +242,21 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
             }
             float x = axis(c, STAR_VIEW_RIGHT)-axis(c, STAR_VIEW_LEFT), y = axis(c, STAR_VIEW_DOWN)-axis(c, STAR_VIEW_UP);
             boolean slide = axis(c, STAR_SLIDE_MODE) > .5f;
-            // Releasing L3 before centering must not swing the camera sideways.
-            awaitCenter = slide || awaitCenter && Math.hypot(x,y) > .08;
+            boolean blocked = viewStick(c, true, x, y, slide);
+            slide &= padView == null;
             double radius = Math.hypot(x,y);
             float scale = slide && radius > .08 ? (float)(.45*Math.pow((Math.min(1,radius)-.08)/.92,1.5)/radius) : 0;
-            view = new SpaceshipControls.ShipView(awaitCenter ? 0 : x,awaitCenter ? 0 : y,axis(c, STAR_BOOST)>.5f,x*scale,-y*scale);
-            return new PadInput(axis(c, SHIP_PITCH_DOWN),axis(c, SHIP_PITCH_UP),axis(c, SHIP_ROLL_LEFT),axis(c, SHIP_ROLL_RIGHT),axis(c, STAR_RISE),axis(c, STAR_SINK),
+            view = new SpaceshipControls.ShipView(axis(c, STAR_BOOST)>.5f,x*scale,-y*scale);
+            float bank = axis(c, SHIP_ROLL_RIGHT) - axis(c, SHIP_ROLL_LEFT);
+            if (blocked) bank = 0;
+            else if (bank == 0 && Math.abs(x) > .08f) bank = Math.copySign((Math.abs(x) - .08f) / .92f, x);
+            return new PadInput(axis(c, SHIP_PITCH_DOWN),axis(c, SHIP_PITCH_UP),Math.max(0,-bank),Math.max(0,bank),axis(c, STAR_RISE),axis(c, STAR_SINK),
                     axis(c, SHIP_YAW_LEFT),axis(c, SHIP_YAW_RIGHT),axis(c, SHIP_STRAFE_LEFT),axis(c, SHIP_STRAFE_RIGHT),axis(c, STAR_THRUST),axis(c, STAR_BRAKE));
         }
+        float left = axis(c, YAW_LEFT), right = axis(c, YAW_RIGHT);
+        if (viewStick(c, false, right-left, axis(c, PLANE_VIEW_DOWN)-axis(c, PLANE_VIEW_UP), false))
+            left = right = 0;
         return new PadInput(axis(c, DOWN), axis(c, UP), axis(c, LEFT), axis(c, RIGHT),
-                axis(c, INCREASE), axis(c, DECREASE), axis(c, YAW_LEFT), axis(c, YAW_RIGHT), axis(c, STRAFE_LEFT), axis(c, STRAFE_RIGHT));
+                axis(c, INCREASE), axis(c, DECREASE), left, right, axis(c, STRAFE_LEFT), axis(c, STRAFE_RIGHT));
     }
 }

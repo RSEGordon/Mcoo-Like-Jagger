@@ -466,6 +466,49 @@ public final class PadCheck {
         return t>207;
     }
 
+    private static void checkView(Minecraft mc, double expected, boolean up) {
+        var v = mc.gameRenderer.mainCamera().forwardVector();
+        var pose = FlyMeApi.currentVehicleAttitude().orElseThrow();
+        double yaw = Math.IEEEremainder(Math.toDegrees(Math.atan2(-v.x(),v.z()))-pose.yaw(),360);
+        System.out.println("[LAB] view yaw="+yaw+" y="+v.y()+" expected="+expected);
+        check(Math.abs(Math.IEEEremainder(yaw-expected,360))<3 && (!up || v.y()>.2), "flight camera");
+    }
+
+    public static boolean plane(Minecraft mc, int t) {
+        if (t==0) {
+            begin(mc,"airplane");
+            AerobaticsClient.settings().enabled = true;
+            AerobaticsClient.changed();
+        }
+        contexts(mc);
+        if (t<36) return false;
+        check(AerobaticsClient.flying(),"plane control");
+        int k=(t-36)%32;
+        if (k==0) {
+            mc.options.setCameraType(t==36 ? net.minecraft.client.CameraType.FIRST_PERSON : net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            shoulder("left",true);
+            axis(7,.55f); axis(8,.35f);
+        }
+        if (k==5 || k==15) {
+            checkView(mc,77.6,true);
+            check(PadInput.current().yaw(0)==0,"look leaked yaw");
+            if (k==5) shoulder("right",true);
+            else shoulder("left",false);
+        }
+        if (k==10) { checkView(mc,180,false); shoulder("right",false); }
+        if (k==20) {
+            checkView(mc,0,false);
+            check(PadInput.current().yaw(0)==0,"yaw before centering");
+            axis(7,0); axis(8,0);
+        }
+        if (k==25) {
+            axis(7,.6f);
+            check(PadInput.current().yaw(0)>.5,"yaw restored");
+            axis(7,0);
+        }
+        return t>=98;
+    }
+
     public static boolean spaceshipStep(Minecraft mc, int t) throws Exception {
         if (t == 0) {
             mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
@@ -484,8 +527,8 @@ public final class PadCheck {
             String input = "";
             String[] codes={"LS-up","LS-down","LS-left","LS-right","RT","LT","RS-left","RS-right","RS-up","RS-down"};
             for(int i=0;i<values.length;i++) if(values[i]!=0) input+=codes[i]+"="+values[i]+" ";
-            if (elapsed>240 && elapsed<=255) input+="RB";
-            if (elapsed>255 && elapsed<=270) input+="LB";
+            if (elapsed>189 && elapsed<=209) input+="LB";
+            if (elapsed>194 && elapsed<=199) input+="RB";
             if (elapsed>270 && elapsed<=300) input+="B";
             lab.ShipCheck.frame(mc,elapsed,elapsed<=153?"normal":"pad",input.trim());
         }
@@ -547,8 +590,8 @@ public final class PadCheck {
                     && reaches("axis/right_stick_left", "star_view_left")
                     && reaches("axis/right_stick_right", "star_view_right")
                     && reaches("axis/right_trigger", "star_thrust") && reaches("axis/left_trigger", "star_brake")
-                    && reaches("button/left_shoulder", "ship_roll_left")
-                    && reaches("button/right_shoulder", "ship_roll_right")
+                    && reaches("button/left_shoulder", "star_look")
+                    && reaches("button/right_shoulder", "star_rear")
                     && !reaches("axis/left_stick_left", "ship_steer_left"), "acro action routing");
             before = pose;
             axis(4, 1);
@@ -557,13 +600,16 @@ public final class PadCheck {
             check(forwardSpeed(pose)>30, "RT accelerates");
             axis(4,0);
             before=pose;
-            axis(7,.55f);
+            shoulder("left",true);
+            axis(7,.55f); axis(8,.35f);
         }
+        if (elapsed==194) { checkView(mc,77.6,true); shoulder("right",true); }
+        if (elapsed==199) { checkView(mc,180,false); shoulder("right",false); }
+        if (elapsed==209) { checkView(mc,77.6,true); shoulder("left",false); }
         if (elapsed == 218) {
-            var v=mc.gameRenderer.mainCamera().forwardVector();
-            double look = Math.IEEEremainder(Math.toDegrees(Math.atan2(-v.x(),v.z()))-pose.yaw(),360);
-            System.out.println("[LAB] right stick view="+look);
-            check(forwardSpeed(pose)>40 && Math.abs(pose.yaw()-before.yaw())<1 && look>45,"cruise and look");
+            checkView(mc,0,false);
+            check(forwardSpeed(pose)>40 && Math.abs(pose.yaw()-before.yaw())<1 && Math.abs(pose.roll())<2,"cruise and look");
+            axis(8,0);
             axis(7,0);
             before = pose;
             axis(3, .75f);
@@ -575,19 +621,18 @@ public final class PadCheck {
                     "left stick changes pitch and yaw");
             axis(3, 0);
             axis(1, 0);
-            shoulder("right", true);
-            var input = PadInput.read(IDLE, 2, .15);
-            check(input.roll() > .9, "RB supplies a positive roll input");
+            axis(7,1);
+            check(PadInput.read(IDLE,2,.15).roll()>.9,"right stick roll");
         }
         if (elapsed == 255) {
-            check(pose.roll() > 8, "RB rolls the server airframe");
-            shoulder("right", false);
-            shoulder("left", true);
-            check(PadInput.read(IDLE, 2, .15).roll() < -.9, "LB supplies a negative roll input");
+            check(pose.roll()>8,"right stick rolls the server airframe");
+            axis(7,0);
+            axis(6,1);
+            check(PadInput.read(IDLE,2,.15).roll()<-.9,"reverse roll");
         }
-        lab.ShipCheck.reversal(elapsed-255,"RB-LB");
+        lab.ShipCheck.reversal(elapsed-255,"stick");
         if (elapsed == 270) {
-            shoulder("left", false);
+            axis(6,0);
             dispatch.accept(new LogicalSignal.ButtonPress(System.nanoTime(), input("button/east")));
         }
         if (elapsed == 300) {

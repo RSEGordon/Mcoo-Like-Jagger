@@ -40,6 +40,9 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
     private double dy;
     private float lookYaw, lookPitch;
     private boolean interrupted;
+    record PadView(boolean rear, float yaw, float pitch) {}
+    static java.util.function.Supplier<PadView> padViewSource = () -> null;
+    private PadView padView, previousPadView;
 
     public FlightProvider(Settings settings, VehicleBindings controls) {
         this.settings = settings;
@@ -167,10 +170,22 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
         return owns(FlyMeApi.currentControlCapabilities().orElse(null));
     }
 
-    public float aircraftLook(boolean vertical, float original) {
-        if (camera == null || !freeLook() || !acceptsInput()) return original;
+    public float aircraftLook(boolean vertical, float original, float partialTick) {
+        if (camera == null || (padView == null && !freeLook()) || !acceptsInput()) return original;
         var caps = FlyMeApi.currentControlCapabilities().orElse(null);
-        if (!owns(caps) || !"AIRPLANE".equals(caps.flightProfile())) return original;
+        if (!owns(caps)) return original;
+        if (padView != null) {
+            boolean front = Minecraft.getInstance().options.getCameraType().isMirrored();
+            if (padView.rear()) return vertical || front ? 0f : 180f;
+            // Match ground camera interpolation, but never sweep through 180° on RB.
+            float angle = vertical ? padView.pitch() : padView.yaw();
+            if (previousPadView != null && !previousPadView.rear()) {
+                float from = vertical ? previousPadView.pitch() : previousPadView.yaw();
+                angle = from + (angle - from) * Math.clamp(partialTick, 0f, 1f);
+            }
+            return vertical && !front ? -angle : angle;
+        }
+        if (!"AIRPLANE".equals(caps.flightProfile())) return original;
         if (!vertical) return lookYaw;
         // FlyMe rotates the camera's -Z forward axis about local X. F5 front has
         // already reversed the body frame, so its pitch offset must reverse too.
@@ -272,6 +287,8 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
                 assistance = aircraft.sample(frame);
                 hud = null;
             }
+            previousPadView = padView;
+            padView = isShip || "AIRPLANE".equals(caps.flightProfile()) ? padViewSource.get() : null;
             owner = ctx.instanceId();
             submitted = true;
             return true;
@@ -288,10 +305,11 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
     public HudState hudState() {
         if (hud == null || !flying()) return null;
         if (hud instanceof RotorHud) return settings.heliHud ? hud : null;
-        return freeLook() ? null : hud;
+        return freeLook() || padView != null ? null : hud;
     }
 
     public void suspendInput() {
+        previousPadView = padView = null;
         if (hud instanceof ShipHud) hud = null;
         lookYaw = lookPitch = 0;
         dx = dy = 0;
@@ -314,6 +332,7 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
     }
 
     @Override public void onControlLost() {
+        previousPadView = padView = null;
         hud = null;
         helicopter.reset();
         spaceship.reset();

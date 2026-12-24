@@ -15,13 +15,13 @@ abstract class VehicleLookMixin {
     // FlyMe shares these local rotations between rotor and ship cameras, the
     // cockpit transform and the frustum. Its public setters exclude airplanes.
     @ModifyReturnValue(method = "shipYaw(F)F", at = @At("RETURN"), require = 0)
-    private static float aerobatics$aircraftYaw(float yaw) {
-        return AerobaticsClient.aircraftLook(false, yaw);
+    private static float aerobatics$aircraftYaw(float yaw, float partialTick) {
+        return AerobaticsClient.aircraftLook(false, yaw, partialTick);
     }
 
     @ModifyReturnValue(method = "shipPitch(F)F", at = @At("RETURN"), require = 0)
-    private static float aerobatics$aircraftPitch(float pitch) {
-        return AerobaticsClient.aircraftLook(true, pitch);
+    private static float aerobatics$aircraftPitch(float pitch, float partialTick) {
+        return AerobaticsClient.aircraftLook(true, pitch, partialTick);
     }
 
     @ModifyReturnValue(method = "groundYawOffset(F)F", at = @At("RETURN"), require = 0)

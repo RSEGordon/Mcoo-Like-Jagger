@@ -67,7 +67,7 @@ for profile in sys.argv[1:]:
     surface = profile in ('gravel','sand','gravel_stock','gravel_native','sand_native','gravel_raw','sand_raw')
     spin_only = os.getenv('LAB_SPIN_ONLY') == '1'
     turning = profile.startswith(('grip_', 'spin_', 'turn_'))
-    spin_pr = os.getenv('LAB_SPIN_PR') if turning or profile in ('spin','power_drift','handbrake_drift','pedals','race_hud','wheel_assists','road_pad','drift','countersteer') else None
+    spin_pr = os.getenv('LAB_SPIN_PR') if turning or profile in ('plane_pad','droplet_pad','spin','power_drift','handbrake_drift','pedals','race_hud','wheel_assists','road_pad','drift','countersteer') else None
     if spin_pr:
         fly = Path(spin_pr)
     elif spin_only and profile in ('spin','power_drift','handbrake_drift','pedals'):
@@ -180,7 +180,7 @@ for profile in sys.argv[1:]:
     if profile=='ui' and os.getenv('LAB_RELOAD')=='1':
         prev = sorted((lab/'runs').glob('lifecycle-*/config/mcoo_like_jagger.json'))[-1]
         shutil.copyfile(prev,game/'config/mcoo_like_jagger.json')
-    if profile in ('pad', 'droplet_pad', 'road_pad', 'heli_pad'):
+    if profile in ('pad', 'plane_pad', 'droplet_pad', 'road_pad', 'heli_pad'):
         hardware_guard = lab/'aero_lab_pad.jar'
         if not hardware_guard.is_file(): raise FileNotFoundError('Missing hardware isolation probe')
         shutil.copyfile(hardware_guard,game/'mods'/hardware_guard.name)
