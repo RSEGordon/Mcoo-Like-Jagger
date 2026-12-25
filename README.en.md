@@ -4,22 +4,22 @@
 
 [简体中文](README.md) · **English**
 
-**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.1.8**
+**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.1.10**
 
 Jagger is a client-side add-on for Fly Me to the Mcoo (FlyMe). Fly loops, hover a helicopter, or pilot a starship with a keyboard and mouse or a controller. On the ground, set up driver assists for each car and track your gears, RPM, and drift score on the race HUD.
 
-[Download 3.1.8](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.8%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
+[Download 3.1.10](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.10%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
 
 ## Getting started
 
-**Upgrading?** Close Minecraft and replace the old Jagger file in your client's `mods` folder with [mcoo-like-jagger-3.1.8+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.8%2B26.2/mcoo-like-jagger-3.1.8%2B26.2.jar). Your settings, vehicle profiles, and key bindings carry over. Skip the `-sources` archive.
+**Upgrading?** Close Minecraft and replace the old Jagger file in your client's `mods` folder with [mcoo-like-jagger-3.1.10+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.10%2B26.2/mcoo-like-jagger-3.1.10%2B26.2.jar). Your settings, vehicle profiles, and key bindings carry over. Skip the `-sources` archive.
 
 **First time?** Use Minecraft Java 26.2 and install one copy of each mod in the appropriate `mods` folder.
 
 | Where | What to install |
 | --- | --- |
 | Client runtime | Java 25, Fabric Loader ≥ 0.19.3, Fabric API ≥ 0.159.0 |
-| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, HiOre ≥ 26.53.62+26.2, Jagger 3.1.8 |
+| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, HiOre ≥ 26.53.62+26.2, Jagger 3.1.10 |
 | Multiplayer server | A compatible FlyMe build, its dependencies, and vehicle packs. **Install Jagger on the client only.** |
 | Optional extras | For controllers, install [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 and YACL. For flight instruments, install FlightAssistant Continued and its dependencies. |
 
@@ -174,7 +174,7 @@ When both client and server support body-axis controls, you can pitch and roll c
 
 ### Helicopters
 
-**3.1.10 test build** Center the left stick or stop moving the mouse to ease back to level while coasting. Apply opposite cyclic to slow down. Steep banks give you a brief window to continue the maneuver. A fast roll may carry through inverted, while a slow release usually takes the shorter path back. When terrain data is available, low clearance and rapid descent bring recovery forward. Cyclic input always takes priority.
+**3.1.10** Center the left stick or stop moving the mouse to ease back to level while coasting. Apply opposite cyclic to slow down. Steep banks give you a brief window to continue the maneuver. A fast roll may carry through inverted, while a slow release usually takes the shorter path back. When terrain data is available, low clearance and rapid descent bring recovery forward. Cyclic input always takes priority.
 
 **Emergency recovery** Release the cyclic and collective controls, then tap X. The assist unloads an inverted rotor and adds collective as the rotor turns upright to arrest the descent. With the governor active, it switches to hover near level and brakes horizontal movement. Move the cyclic or collective during recovery to cancel. Once hovering, press Space or controller A to exit. Allow plenty of altitude for rolls and recovery.
 

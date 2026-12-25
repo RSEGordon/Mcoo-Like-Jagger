@@ -4,22 +4,22 @@
 
 **简体中文** · [English](README.en.md)
 
-**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.1.8**
+**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.1.10**
 
 Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄飞特技、开直升机、驾驶航天器，也可以给每辆车单独设置驾驶辅助，在赛车仪表上看挡位、转速和漂移得分。
 
-[下载 3.1.8](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.8%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
+[下载 3.1.10](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.10%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
 
 ## 安装与首次使用
 
-**已经装过 Jagger？** 关闭游戏，用 [mcoo-like-jagger-3.1.8+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.8%2B26.2/mcoo-like-jagger-3.1.8%2B26.2.jar) 替换客户端 `mods` 中的旧版。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
+**已经装过 Jagger？** 关闭游戏，用 [mcoo-like-jagger-3.1.10+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.10%2B26.2/mcoo-like-jagger-3.1.10%2B26.2.jar) 替换客户端 `mods` 中的旧版。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
 
 **第一次安装？** 先确认游戏版本为 Minecraft Java 26.2，再准备以下组件。每个模组只保留一个版本。
 
 | 位置 | 需要安装 |
 | --- | --- |
 | 客户端运行环境 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0 |
-| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.1.8 |
+| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.1.10 |
 | 多人服务器 | 兼容的 FlyMe、对应依赖和载具包。**Jagger 只装在客户端** |
 | 可选扩展 | 手柄用 [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 和 YACL。飞行仪表可用 FlightAssistant Continued 及其依赖 |
 
@@ -172,7 +172,7 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 
 ### 直升机
 
-**3.1.10 试飞版**　松开左摇杆或停止移动鼠标后，直升机会逐渐回平，仍会沿原方向滑行。反向压杆可以减速。大倾角松杆会留出短暂的特技窗口，快速横滚过半程附近时可能顺势转完，慢速侧倾时通常走较短的方向。接近地面或快速下沉时，如果能读到离地高度，辅助会提前介入。主动压杆可随时接管。
+**3.1.10**　松开左摇杆或停止移动鼠标后，直升机会逐渐回平，仍会沿原方向滑行。反向压杆可以减速。大倾角松杆会留出短暂的特技窗口，快速横滚过半程附近时可能顺势转完，慢速侧倾时通常走较短的方向。接近地面或快速下沉时，如果能读到离地高度，辅助会提前介入。主动压杆可随时接管。
 
 **紧急恢复**　松开姿态和总距控制后点按 X。倒飞时先减小总距，旋翼朝上后再增大总距制止下沉。转速调节器工作时，接近水平后会自动转入悬停并减速。恢复期间重新压杆或调整总距可取消救机。已经进入悬停时，按空格或手柄 A 退出。翻滚和救机都需要高度，低空无法保证拉起。
 
