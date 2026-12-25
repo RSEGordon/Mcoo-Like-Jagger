@@ -19,7 +19,7 @@ final class SpaceshipControls {
     private int landTicks;
     private boolean landing, descending;
     private boolean waitDriveRelease, waitBankRelease;
-    private boolean fine;
+    private boolean fine, coasting, unsupported;
 
     SpaceshipControls(Settings settings, VehicleBindings.Ship star) {
         this.settings = settings;
@@ -85,6 +85,10 @@ final class SpaceshipControls {
             landing = true;
             ship.reset();
         }
+        boolean request = !ctx.onGround() && !landing && landTicks==0 && !boost
+                && (star.coast.isDown() || extra.coast()) && Math.abs(drive)<=.05f && lift==0 && slide==0;
+        coasting = request && coastAvailable();
+        unsupported = request && !coasting;
         if (landing) {
             var attitude = FlightController.levelBody(ctx,caps,0,0,0);
             boolean level = upY > Math.cos(Math.toRadians(1))
@@ -98,37 +102,50 @@ final class SpaceshipControls {
             if (landTicks > 0) lift = Math.max(lift, -(float)Math.clamp(agl * .05, .04, .12));
             cursor = ship.sample(ctx.onGround(),ctx.roll(),ctx.pitch(),drive,lift,turn,tilt,bank,
                     dx*settings.shipSensitivity, dy*settings.shipSensitivity*(settings.shipTether || Minecraft.getInstance().options.invertMouseY().get()?1:-1),
-                    settings.shipTether,settings.shipLevel,boost,observing,speed);
+                    settings.shipTether,settings.shipBank,settings.shipLevel,boost,observing,speed,
+                    forwardSpeed(ctx));
+            if (settings.shipBank) cursor = ship.coordinate(cursor,ctx.roll(),ctx.pitch(),caps.yawRate(),caps.pitchRate());
         }
-        setSpaceshipAxes(axes,new FlightController.Frame(cursor.lift(),cursor.yaw(),cursor.pitch(),cursor.roll(),"MANUAL"),cursor.drive(),slide);
+        coasting &= cursor.lift()==0;
+        setSpaceshipAxes(axes,new FlightController.Frame(cursor.lift(),cursor.yaw(),cursor.pitch(),cursor.roll(),"MANUAL"),
+                coasting ? 0 : cursor.drive(),slide);
+        if (coasting) coast(axes);
         if (!descending) axes.retainShipFlight();
         axes.setShipProgram(ship.program(landTicks,descending,agl));
         if (SHIP_CAMERA) {
             if (boost && cursor.drive() > 0) axes.boostSpaceship();
             float x = extra.x(), y = extra.y();
             boolean looking = Math.hypot(x,y) > .08;
-            float kick = ship.cameraKick() * (first ? .55f : 1f);
+            float kick = settings.shipMotion ? ship.cameraKick() * (first ? .55f : 1f) : 0;
             camera.setShipLook(observing ? frame.lookYaw() : looking ? x*145 : 0,
-                    observing ? frame.lookPitch() : looking ? y*65 : kick + (first ? 0 : cursor.lagY()));
+                    observing ? frame.lookPitch() : looking ? y*65 : kick + (first || !settings.shipMotion ? 0 : cursor.lagY()));
             camera.setThirdPersonOffset((float)settings.cameraRight,(float)settings.cameraUp,
-                    (float)settings.cameraDistance + cursor.distance());
+                    (float)settings.cameraDistance + (settings.shipMotion ? cursor.distance() : 0));
         }
     }
 
-    public record ShipView(float x,float y,boolean boost,float slide,float lift) {
-        public static final ShipView IDLE = new ShipView(0,0,false,0,0);
+    private static double forwardSpeed(dev.flymetothemcoo.api.FlightSimContext ctx) {
+        double yaw=Math.toRadians(ctx.yaw()), pitch=Math.toRadians(ctx.pitch());
+        return 20*((ctx.velocityZ()*Math.cos(yaw)-ctx.velocityX()*Math.sin(yaw))*Math.cos(pitch)
+                -ctx.velocityY()*Math.sin(pitch));
+    }
+
+    public record ShipView(float x,float y,boolean boost,boolean coast,float slide,float lift) {
+        public static final ShipView IDLE = new ShipView(0,0,false,false,0,0);
     }
     static java.util.function.Supplier<ShipView> viewSource = () -> ShipView.IDLE;
 
     FlightProvider.ShipHud hudState() {
         return new FlightProvider.ShipHud(cursor, ship.takeoffTicks(), landTicks, fine, landing,
-                descending, ship.settling(), settings.shipHud && settings.shipTether);
+                descending, ship.settling(), settings.shipHud && settings.shipTether,coasting,unsupported);
     }
+
+    float fov() { return settings.shipFov && !landing ? ship.fov() : 0; }
 
     void cutThrottle(boolean forward) { ship.cutThrottle(forward); }
 
     void suspend() {
-        fine = landing = descending = false;
+        coasting = unsupported = fine = landing = descending = false;
         landTicks = 0;
         ship.reset();
         cursor = null;

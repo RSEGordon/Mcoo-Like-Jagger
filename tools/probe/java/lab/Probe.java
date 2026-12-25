@@ -154,16 +154,18 @@ public final class Probe implements ClientModInitializer {
                     var host = (dev.hiore.adapter262.HiOreHost)field.get(mc.gui.screen());
                     var toggles = host.scene().root().children().stream().filter(dev.hiore.components.OreToggle.class::isInstance)
                             .map(dev.hiore.components.OreToggle.class::cast).toList();
-                    if (toggles.size()!=4) throw new AssertionError("four ship switches");
-                    for (var button : toggles.subList(1,4)) {
+                    if (toggles.size()!=7) throw new AssertionError("seven ship switches");
+                    for (var button : toggles.subList(1,7)) {
                         float x=button.bounds().x()+8,y=button.bounds().y()+8;
                         button.pointerDown(x,y);button.pointerUp(x,y);
                     }
                     var cfg=dev.mcoo.aerobatics.config.Settings.load(Path.of("config/mcoo_like_jagger.json"));
-                    if (cfg.shipTether || cfg.shipLevel || cfg.shipHud || !cfg.spaceshipEnabled) throw new AssertionError("ship switches");
+                    if (cfg.shipBank || cfg.shipMotion || cfg.shipFov || cfg.shipTether || cfg.shipLevel || cfg.shipHud || !cfg.spaceshipEnabled) throw new AssertionError("ship switches");
                     System.out.println("[LAB] ship switches persisted");
                 }
                 if(t>48) stop(mc);
+            } else if (PROFILE.equals("ship_coast") || PROFILE.equals("ship_fallback")) {
+                if (ShipCheck.coast(mc,t,PROFILE.equals("ship_coast"))) stop(mc);
             } else if (PROFILE.equals("starship")) {
                 if (ShipCheck.step(mc,t)) stop(mc);
             } else if (PROFILE.equals("droplet_pad")) {

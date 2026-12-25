@@ -65,6 +65,29 @@ public final class FlyMeCapabilities {
     static final MethodHandle ROTOR_AXES = findExtendedInput("setRotorAxes", 5);
     static final MethodHandle SPACESHIP_AXES = findExtendedInput("setSpaceshipAxes", 6);
     static final boolean SHIP_CAMERA = findCameraMethod("setShipLook",float.class,float.class) != null;
+    private static final MethodHandle COAST = findExtendedInput("coastSpaceship", 0);
+    private static final MethodHandle COAST_AVAILABLE = coastQuery();
+
+    private static MethodHandle coastQuery() {
+        try {
+            return MethodHandles.publicLookup().findStatic(FlyMeApi.class,"shipCoastAvailable",
+                    MethodType.methodType(boolean.class));
+        } catch (NoSuchMethodException | IllegalAccessException ignored) {
+            return null;
+        }
+    }
+
+    static boolean coastAvailable() {
+        if (COAST == null || COAST_AVAILABLE == null) return false;
+        try { return (boolean) COAST_AVAILABLE.invokeExact(); }
+        catch (Throwable e) { throw new IllegalStateException(e); }
+    }
+
+    static void coast(AdvancedVehicleInputSink axes) {
+        try { COAST.invokeExact(axes); }
+        catch (Throwable e) { throw new IllegalStateException(e); }
+    }
+
     private static MethodHandle findCameraMethod(String name, Class<?>... args) {
         try {
             MethodHandle request = MethodHandles.publicLookup().findVirtual(CameraOverrideHandle.class, name,

@@ -594,6 +594,7 @@ public final class PadCheck {
                     && reaches("button/right_shoulder", "ship_roll_right")
                     && reaches("button/right_stick", "star_rear")
                     && reaches("button/left_stick", "star_slide_mode")
+                    && reaches("button/north", "star_coast")
                     && !reaches("axis/left_stick_left", "ship_steer_left"), "acro action routing");
             before = pose;
             axis(4, 1);
@@ -632,6 +633,7 @@ public final class PadCheck {
             axis(1, .35f);
         }
         if (elapsed == 240) {
+            System.out.println("[PAD] steering " + before + " -> " + pose);
             check(pose.pitch() < before.pitch() - 4
                     && Math.IEEEremainder(pose.yaw() - before.yaw(), 360) > 4,
                     "left stick changes pitch and yaw");

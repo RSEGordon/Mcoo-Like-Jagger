@@ -51,9 +51,10 @@ public final class VehicleBindings {
         public final KeyMapping rise = register("star_rise", GLFW_KEY_SPACE);
         public final KeyMapping sink = register("star_sink", GLFW_KEY_LEFT_CONTROL);
         public final KeyMapping boost = register("star_boost", GLFW_KEY_LEFT_SHIFT);
+        public final KeyMapping coast = register("star_coast", GLFW_KEY_C);
         public final KeyMapping translateMode = register("star_translate_mode", GLFW_KEY_Z);
         public final List<KeyMapping> all = List.of(
-                thrust, brake, bankLeft, bankRight, rise, sink, boost, translateMode);
+                thrust, brake, bankLeft, bankRight, rise, sink, boost, translateMode, coast);
     }
 
     public final Heli heli = new Heli();

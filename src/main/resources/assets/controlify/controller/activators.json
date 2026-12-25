@@ -55,6 +55,7 @@
   "mcoo_like_jagger:star_rise": ["continuous", {"type":"span", "pulse_on_start":false}],
   "mcoo_like_jagger:star_sink": ["continuous", {"type":"span", "pulse_on_start":false}],
   "mcoo_like_jagger:star_boost": ["continuous", {"type":"span", "pulse_on_start":false}],
+  "mcoo_like_jagger:star_coast": ["continuous", {"type":"span", "pulse_on_start":false}],
   "mcoo_like_jagger:star_view_left": "continuous",
   "mcoo_like_jagger:star_view_right": "continuous",
   "mcoo_like_jagger:star_view_up": "continuous",

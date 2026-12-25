@@ -104,6 +104,7 @@ public final class AerobaticsClient implements ClientModInitializer {
 
     public static boolean capture(double dx) { return capture(dx, 0); }
     public static boolean capture(double dx, double dy) { return provider != null && provider.capture(dx, dy); }
+    public static float shipFov() { return provider == null ? 0 : provider.shipFov(); }
     public static boolean flying() { return provider != null && provider.flying(); }
     public static boolean freezesCameraInPausedGame(Minecraft client) {
         return provider != null && provider.freezesCameraInPausedGame(client)

@@ -32,6 +32,8 @@ public final class ControllerTest {
         lostAuthority();
         shipReversal();
         shipTetherLook();
+        shipSpeedFeel();
+        shipAssists();
         directMouse();
         boostCamera();
         shipLaunch();
@@ -264,6 +266,48 @@ public final class ControllerTest {
             check(pull.pitch()*sign>0 && pull.pullY()*sign>0,"tether follows mouse Y");
             var look = ship.sample(false,0,0,0,0,0,0,1,10,10,true,true,false,true,0);
             check(look.pullY()==0 && look.pitch()==0 && look.yaw()==0 && look.roll()>0,"look clears tether and keeps roll");
+        }
+        scenarios++;
+    }
+
+    private static void shipSpeedFeel() {
+        var ship = new ShipPilot();
+        var slow = ship.sample(false, 0, 0, 0, 0, 1, 0, 0, 0, 0, true, true, false, false, 5);
+        ship.reset();
+        var fast = ship.sample(false, 0, 0, 0, 0, 1, 0, 0, 0, 0, true, true, false, false, 45);
+        check(Math.abs(fast.roll()) > Math.abs(slow.roll()), "high-speed auto-bank is stronger");
+        ship.reset();
+        ship.sample(false, 0, 0, 0, 0, 0, 0, 0, 18, 0, true, false, false, false, 20);
+        float tail = ship.sample(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, true, false, false, false, 20).yaw();
+        check(Math.abs(tail) < .5, "mouse release cuts steering tail");
+        ship.reset();
+        ship.sample(false, 0, 0, 0, 0, 1, 0, 0, 0, 0, true, false, false, false, 20);
+        float reverse = ship.sample(false, 0, 0, 0, 0, -1, 0, 0, 0, 0, true, false, false, false, 20).yaw();
+        check(reverse < 0, "opposite turn brakes and reverses promptly");
+        scenarios++;
+    }
+
+    private static void shipAssists() {
+        var ship = new ShipPilot();
+        var onlyBank = ship.sample(false,0,0,0,0,1,0,0,0,0,true,true,false,false,false,45,45);
+        check(onlyBank.roll()>0 && ship.fov()>0, "bank independent of level");
+        var turn = ship.coordinate(onlyBank,35,0,2,1.6f);
+        double a = Math.toRadians(35);
+        check(Math.abs(turn.pitch()*1.6*Math.cos(a)+turn.yaw()*2*Math.sin(a)) < .0001,
+                "coordinated yaw holds nose height");
+        ship.reset();
+        check(ship.fov()==0, "reset clears FOV");
+        var level = ship.sample(false,30,0,0,0,0,0,0,0,0,true,false,true,false,false,45,45);
+        check(level.roll()<0, "level independent of bank");
+        ship.reset();
+        for (int i=0;i<20;i++) {
+            var brake = ship.sample(false,0,0,-1,0,0,0,0,0,0,true,false,false,false,false,
+                    i<10 ? 1 : 8,i<10 ? 1 : 0);
+            check(brake.drive()==0, "brake through forward and sideways drift");
+        }
+        for (int i=0;i<6;i++) {
+            var reverse = ship.sample(false,0,0,-1,0,0,0,0,0,0,true,false,false,false,false,0,0);
+            check(i<5 ? reverse.drive()==0 : reverse.drive()<0, "reverse after hover");
         }
         scenarios++;
     }

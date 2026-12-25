@@ -23,10 +23,10 @@ public final class FlightHud {
         int cx=(gui.guiWidth()-15)/2+7, cy=(gui.guiHeight()-15)/2+7, radius=Math.min(55,cy/3);
         int launch = state.launch();
         int landTicks = state.landTicks();
-        if (launch > 0 || landTicks > 0 || state.fine()) {
+        if (launch > 0 || landTicks > 0 || state.fine() || state.coasting() || state.unsupported()) {
             String key = launch > 0 ? (launch == LAND_HOLD ? "launch" : "launch_hold")
                     : state.landing() ? (state.descending() ? "landing_down" : state.settling() ? "landing_hold" : "landing_brake")
-                    : landTicks > 0 ? "landing_confirm" : "precision";
+                    : landTicks > 0 ? "landing_confirm" : state.coasting() ? "coasting" : state.unsupported() ? "coast_unavailable" : "precision";
             var font = Minecraft.getInstance().font;
             var label = net.minecraft.network.chat.Component.translatable("mcoo_like_jagger.ui." + key);
             int progress = Math.max(launch,landTicks);

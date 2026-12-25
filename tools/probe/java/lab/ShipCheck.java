@@ -52,6 +52,30 @@ public final class ShipCheck {
         System.out.println("[LAB] "+message);
     }
 
+    static boolean coast(Minecraft mc,int t,boolean supported) throws Exception {
+        if(t==0) {
+            mc.player.connection.sendCommand("flymetothemcoo proxy def aerobatics:droplet");
+            var cfg=AerobaticsClient.settings();
+            cfg.shipTether=cfg.shipBank=cfg.shipLevel=false;
+        }
+        if(t<40) return false;
+        var keys=AerobaticsClient.controls().ship;
+        keys.rise.setDown(t<85);
+        keys.thrust.setDown(t>=85 && t<115);
+        keys.coast.setDown(t>=130 && t<225);
+        var p=FlyMeApi.currentVehicleAttitude().orElseThrow();
+        if(t==129) check(p.velocityZ()*20>44 && AerobaticsClient.shipFov()>2,"cruise and FOV");
+        if(t>=140 && t<210 && Math.abs(p.yaw())<164) Probe.mouse(28,0);
+        if(t%10==0) System.out.printf(Locale.ROOT,"[LAB] drift t=%d yaw=%.1f vx=%.2f vz=%.2f%n",t,p.yaw(),20*p.velocityX(),20*p.velocityZ());
+        if(t==220) {
+            check(Math.abs(p.yaw())>150,"turned the hull");
+            check(supported ? p.velocityZ()*20>44 && Math.abs(p.velocityX())<.02 : p.velocityZ()<0,
+                    "ship coast supported="+supported+" speedZ="+20*p.velocityZ());
+        }
+        if(t==280) check(p.velocityZ()*20 < -38,"cruise reacquired after release");
+        return t>=281;
+    }
+
     static boolean step(Minecraft mc,int t) throws Exception {
         if (t==0) {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);

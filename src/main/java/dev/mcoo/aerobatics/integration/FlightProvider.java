@@ -300,7 +300,9 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
     public sealed interface HudState permits RotorHud, ShipHud {}
     public record RotorHud(String status) implements HudState {}
     public record ShipHud(ShipPilot.Output cursor, int launch, int landTicks, boolean fine,
-                          boolean landing, boolean descending, boolean settling, boolean tether) implements HudState {}
+                          boolean landing, boolean descending, boolean settling, boolean tether, boolean coasting, boolean unsupported) implements HudState {}
+
+    public float shipFov() { return hud instanceof ShipHud && flying() ? spaceship.fov() : 0; }
 
     public HudState hudState() {
         if (hud == null || !flying()) return null;

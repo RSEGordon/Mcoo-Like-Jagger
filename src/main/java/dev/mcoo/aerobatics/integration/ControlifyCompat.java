@@ -71,6 +71,7 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
         STAR_RISE(SHIP_ACRO),
         STAR_SINK(SHIP_ACRO),
         STAR_BOOST(SHIP_ACRO),
+        STAR_COAST(SHIP_ACRO),
         STAR_VIEW_LEFT(SHIP_LOOK),
         STAR_VIEW_RIGHT(SHIP_LOOK),
         STAR_VIEW_UP(SHIP_LOOK),
@@ -247,7 +248,7 @@ public final class ControlifyCompat implements ControlifyEntrypoint {
             awaitShipCenter = slide || awaitShipCenter && Math.hypot(x,y) > .08;
             double radius = Math.hypot(x,y);
             float scale = slide && radius > .08 ? (float)(.45*Math.pow((Math.min(1,radius)-.08)/.92,1.5)/radius) : 0;
-            view = new SpaceshipControls.ShipView(awaitShipCenter ? 0 : x,awaitShipCenter ? 0 : y,axis(c, STAR_BOOST)>.5f,x*scale,-y*scale);
+            view = new SpaceshipControls.ShipView(awaitShipCenter ? 0 : x,awaitShipCenter ? 0 : y,axis(c, STAR_BOOST)>.5f,axis(c, STAR_COAST)>.5f,x*scale,-y*scale);
             return new PadInput(axis(c, SHIP_PITCH_DOWN),axis(c, SHIP_PITCH_UP),axis(c, SHIP_ROLL_LEFT),axis(c, SHIP_ROLL_RIGHT),axis(c, STAR_RISE),axis(c, STAR_SINK),
                     axis(c, SHIP_YAW_LEFT),axis(c, SHIP_YAW_RIGHT),axis(c, SHIP_STRAFE_LEFT),axis(c, SHIP_STRAFE_RIGHT),axis(c, STAR_THRUST),axis(c, STAR_BRAKE));
         }

@@ -19,7 +19,9 @@ final class SettingsStore {
     static Settings load(Path path) {
         if (Files.exists(path)) {
             try (var in = Files.newBufferedReader(path)) {
-                Settings result = JSON.fromJson(in, Settings.class);
+                var tree = com.google.gson.JsonParser.parseReader(in);
+                Settings result = JSON.fromJson(tree, Settings.class);
+                if (result != null && !tree.getAsJsonObject().has("shipBank")) result.shipBank = result.shipLevel;
                 if (result != null) {
                     result.validate();
                     return result;

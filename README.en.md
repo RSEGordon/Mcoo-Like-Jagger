@@ -4,22 +4,22 @@
 
 [简体中文](README.md) · **English**
 
-**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.1.10**
+**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.1.11**
 
 Jagger is a client-side add-on for Fly Me to the Mcoo (FlyMe). Fly loops, hover a helicopter, or pilot a starship with a keyboard and mouse or a controller. On the ground, set up driver assists for each car and track your gears, RPM, and drift score on the race HUD.
 
-[Download 3.1.10](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.10%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
+[Download 3.1.11](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.11%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
 
 ## Getting started
 
-**Upgrading?** Close Minecraft and replace the old Jagger file in your client's `mods` folder with [mcoo-like-jagger-3.1.10+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.10%2B26.2/mcoo-like-jagger-3.1.10%2B26.2.jar). Your settings, vehicle profiles, and key bindings carry over. Skip the `-sources` archive.
+**Upgrading?** Close Minecraft and replace the old Jagger file in your client's `mods` folder with [mcoo-like-jagger-3.1.11+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.11%2B26.2/mcoo-like-jagger-3.1.11%2B26.2.jar). Your settings, vehicle profiles, and key bindings carry over. Skip the `-sources` archive.
 
 **First time?** Use Minecraft Java 26.2 and install one copy of each mod in the appropriate `mods` folder.
 
 | Where | What to install |
 | --- | --- |
 | Client runtime | Java 25, Fabric Loader ≥ 0.19.3, Fabric API ≥ 0.159.0 |
-| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, HiOre ≥ 26.53.62+26.2, Jagger 3.1.10 |
+| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, HiOre ≥ 26.53.62+26.2, Jagger 3.1.11 |
 | Multiplayer server | A compatible FlyMe build, its dependencies, and vehicle packs. **Install Jagger on the client only.** |
 | Optional extras | For controllers, install [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 and YACL. For flight instruments, install FlightAssistant Continued and its dependencies. |
 
@@ -191,17 +191,22 @@ Take off manually. Once upright and airborne, engage hover. After a small moveme
 
 ### Droplet starship
 
-Install the Droplet pack (`aerobatics:droplet`) in `config/flymetothemcoo/packs` on the server. The **Starship** tab has separate switches for aerobatics, tethered steering, automatic banking and roll recovery, and the tether reticle. All are on by default. Disable tethered steering for direct mouse control.
+Install the Droplet pack (`aerobatics:droplet`) in `config/flymetothemcoo/packs` on the server. The **Starship** tab has separate switches for aerobatics, tethered steering, automatic banking, roll recovery, the tether reticle, camera motion, and speed-based FOV. All are on by default. Disable tethered steering for direct mouse control.
 
 | Action in aerobatics mode | Keyboard and mouse | Controlify |
 | --- | --- | --- |
 | Take off | Hold Space for half a second | Hold A for half a second |
 | Thrust / slow to a hover, then reverse | W / S | RT / LT |
 | Boost | Hold Left Shift | B |
+| Inertial coast (3.1.11) | Hold C | Hold Y |
 | Steer / roll | Mouse / A and D | Left stick / LB and RB |
 | Look around | Left Alt + mouse | Move the right stick to look around, or hold R3 to look back (3.1.8+) |
 | Move toward the ship's roof / floor | Space / Left Ctrl | A / X |
 | Strafe | Z toggles WASD translation | D-pad left/right. Hold L3 for fine adjustments with the right stick |
+
+**Inertial coast** requires [FlyMe support](https://github.com/McooServers/FlyMetotheMcoo/pull/15) on both client and server. Release thrust, lift and strafe, then hold C or Y to turn the nose while keeping your current trajectory. Release to ease back toward the previous cruise target. Thrust, braking, translation and boost take priority. Older FlyMe versions keep cruise active.
+
+From 3.1.11, automatic banking increases with speed and inherits your previous roll recovery setting on upgrade. You can toggle the two assists separately. Camera motion and speed-based FOV (up to +6°) also have independent switches.
 
 **Automatic landing** is available within 10 blocks of the ground by default. With the ship upright and tilted no more than 30°, hold Left Ctrl (X on a controller) for half a second, then release. The ship brakes, levels out, and descends. Press Space (A) to cancel. The system needs to detect ground below you. Set the activation height from 0 to 32 blocks, with 0 disabling automatic landing.
 

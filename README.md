@@ -4,22 +4,22 @@
 
 **简体中文** · [English](README.en.md)
 
-**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.1.10**
+**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.1.11**
 
 Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄飞特技、开直升机、驾驶航天器，也可以给每辆车单独设置驾驶辅助，在赛车仪表上看挡位、转速和漂移得分。
 
-[下载 3.1.10](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.10%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
+[下载 3.1.11](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.11%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
 
 ## 安装与首次使用
 
-**已经装过 Jagger？** 关闭游戏，用 [mcoo-like-jagger-3.1.10+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.10%2B26.2/mcoo-like-jagger-3.1.10%2B26.2.jar) 替换客户端 `mods` 中的旧版。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
+**已经装过 Jagger？** 关闭游戏，用 [mcoo-like-jagger-3.1.11+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.11%2B26.2/mcoo-like-jagger-3.1.11%2B26.2.jar) 替换客户端 `mods` 中的旧版。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
 
 **第一次安装？** 先确认游戏版本为 Minecraft Java 26.2，再准备以下组件。每个模组只保留一个版本。
 
 | 位置 | 需要安装 |
 | --- | --- |
 | 客户端运行环境 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0 |
-| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.1.10 |
+| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.1.11 |
 | 多人服务器 | 兼容的 FlyMe、对应依赖和载具包。**Jagger 只装在客户端** |
 | 可选扩展 | 手柄用 [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 和 YACL。飞行仪表可用 FlightAssistant Continued 及其依赖 |
 
@@ -189,17 +189,22 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 
 ### 水滴航天器
 
-将水滴载具包（`aerobatics:droplet`）放到服务端的 `config/flymetothemcoo/packs`。在「航天器」页可以分别切换特技驾驶、拉绳转向、自动压坡与横滚回正、拉绳准星。默认全部开启，关闭拉绳可改用鼠标直控。
+将水滴载具包（`aerobatics:droplet`）放到服务端的 `config/flymetothemcoo/packs`。在「航天器」页可以分别切换特技驾驶、拉绳转向、自动压坡、横滚回正、拉绳准星、镜头动态反馈和随速度拓宽视野。默认全部开启，关闭拉绳可改用鼠标直控。
 
 | 特技模式 | 键鼠 | Controlify |
 | --- | --- | --- |
 | 起飞 | 长按空格半秒 | 长按 A 半秒 |
 | 推进 / 减速至悬停后倒车 | W / S | RT / LT |
 | 加力 | 按住左 Shift | B |
+| 惯性滑行（3.1.11） | 按住 C | 按住 Y |
 | 转向 / 横滚 | 鼠标 / A、D | 左摇杆 / LB、RB |
 | 环顾 | 左 Alt + 鼠标 | 右摇杆环顾，按住 R3 后视（3.1.8 起） |
 | 沿机身升降 | 空格 / 左 Ctrl | A / X |
 | 平移 | Z 切换 WASD 平移 | 十字键左右横移，按住 L3 用右摇杆微调 |
+
+**惯性滑行**需要客户端和服务端都支持 [FlyMe 的滑行接口](https://github.com/McooServers/FlyMetotheMcoo/pull/15)。松开推进、升降和平移，再按住 C 或 Y，船头可以转向，飞船继续沿原方向移动。松开后按原巡航目标逐渐改变航迹。推进、制动、平移、升降和加力优先。旧版 FlyMe 继续正常巡航。
+
+3.1.11 起，自动压坡随速度增强，可以单独关闭。升级时它沿用原横滚回正开关。镜头动态和速度视野可分别关闭，视野最多增加 6°。
 
 **自动降落**默认在离地 10 格以内可用。船顶朝上、倾角不超过 30° 时，长按左 Ctrl（手柄 X）半秒再松开，飞船会刹停、调平并缓降。按空格（手柄 A）取消。没有检测到地面时不会启动。触发高度可设为 0–32 格，设为 0 会关闭自动降落。
 

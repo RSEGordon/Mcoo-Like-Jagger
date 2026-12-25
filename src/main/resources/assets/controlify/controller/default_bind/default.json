@@ -71,6 +71,7 @@
     "mcoo_like_jagger:star_rise": ["controlify:button/south"],
     "mcoo_like_jagger:star_sink": ["controlify:button/west"],
     "mcoo_like_jagger:star_boost": ["controlify:button/east"],
+    "mcoo_like_jagger:star_coast": ["controlify:button/north"],
     "mcoo_like_jagger:star_view_left": ["controlify:axis/right_stick_left"],
     "mcoo_like_jagger:star_view_right": ["controlify:axis/right_stick_right"],
     "mcoo_like_jagger:star_view_up": ["controlify:axis/right_stick_up"],

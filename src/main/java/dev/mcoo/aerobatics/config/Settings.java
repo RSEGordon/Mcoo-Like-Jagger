@@ -26,6 +26,7 @@ public final class Settings implements Cloneable {
     @SerializedName(value = "spaceshipEnabled", alternate = {"dropletEnabled"})
     public boolean spaceshipEnabled = true;
     public boolean shipTether = true, shipLevel = true, shipHud = true;
+    public boolean shipBank = true, shipMotion = true, shipFov = true;
     public double shipSensitivity = .15;
     public double landingHeight = 10;
     public boolean assist = true;

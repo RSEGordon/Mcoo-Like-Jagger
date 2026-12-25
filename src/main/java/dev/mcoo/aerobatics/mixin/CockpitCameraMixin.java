@@ -16,6 +16,14 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(Camera.class)
 abstract class CockpitCameraMixin {
+    @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
+    private void aerobatics$shipFov(float tickDelta,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Float> result) {
+        float offset = AerobaticsClient.shipFov();
+        if (offset > 0 && ((Camera)(Object)this).entity() == Minecraft.getInstance().player)
+            result.setReturnValue(result.getReturnValueF()+offset);
+    }
+
     @Shadow protected abstract void setPosition(double x, double y, double z);
 
     @ModifyArgs(method = "alignWithEntity", at = @At(value = "INVOKE",

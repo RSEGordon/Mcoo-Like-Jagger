@@ -85,6 +85,8 @@ for profile in sys.argv[1:]:
         for old in (game/'mods').glob('hiore-*.jar'):
             old.unlink()
         shutil.copyfile(hiore,game/'mods'/hiore.name)
+    if profile in ('ship_coast','ship_fallback','starship','droplet_pad','ship_ui') and os.getenv('LAB_SHIP_FLY'):
+        fly = Path(os.environ['LAB_SHIP_FLY'])
     shutil.copyfile(fly,game/'mods'/fly.name)
     shutil.copytree(template/'config',game/'config')
     drift_spin = os.getenv('LAB_DRIFT_SPIN', 'true' if profile == 'spin' or profile.startswith('spin_') else '')
@@ -132,7 +134,7 @@ for profile in sys.argv[1:]:
     if profile in ('jet','reheat'):
         for pack in (root/'dist/fly-26.50.100/packs').glob('*.zip'):
             shutil.copy(pack,game/'config/flymetothemcoo/packs')
-    if profile in ('droplet', 'droplet_speed', 'droplet_pad', 'camera_roll','starship','reticle'):
+    if profile in ('droplet', 'droplet_speed', 'droplet_pad', 'camera_roll','starship','ship_coast','ship_fallback','reticle'):
         shutil.copyfile(lab/'packs/droplet.zip', game/'config/flymetothemcoo/packs/droplet.zip')
     if profile in ('seat', 'burnout', 'road_camera', 'mustang', 'mustang_old', 'counter'):
         shutil.copyfile(lab/'packs/race-seat.zip',game/'config/flymetothemcoo/packs/race-seat.zip')

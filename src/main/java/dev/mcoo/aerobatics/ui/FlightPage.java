@@ -55,16 +55,18 @@ final class FlightPage {
     }
 
     private void buildShip() {
-        screen.toggle("star_mode",LEFT,38,settings.spaceshipEnabled,v -> settings.spaceshipEnabled=v);
-        screen.toggle("star_tether",RIGHT,38,settings.shipTether,v -> settings.shipTether=v);
-        screen.toggle("star_level",LEFT,77,settings.shipLevel,v -> settings.shipLevel=v);
-        screen.toggle("star_hud",RIGHT,77,settings.shipHud,v -> settings.shipHud=v);
+        screen.toggle("star_mode",LEFT,28,settings.spaceshipEnabled,v -> settings.spaceshipEnabled=v);
+        screen.toggle("star_tether",RIGHT,28,settings.shipTether,v -> settings.shipTether=v);
+        screen.toggle("star_level",LEFT,57,settings.shipLevel,v -> settings.shipLevel=v);
+        screen.toggle("star_hud",RIGHT,57,settings.shipHud,v -> settings.shipHud=v);
         screen.label(tr("tuning"), TypeRole.HEADING, LEFT, 131, 132);
         slider("sensitivity", settings.shipSensitivity,.15,.01,1,"%.2f°/px", v -> settings.shipSensitivity=v);
         slider("landing_height",settings.landingHeight,10,0,32,"%.0f",v -> settings.landingHeight=Math.round(v));
         screen.button(tr("reset_tuning"),158,129,98,() -> { resetTuning.forEach(Runnable::run); screen.changed(); });
-        screen.label("Controlify", TypeRole.HEADING, LEFT, 232, 232);
-        for (int i=0;i<5;i++) screen.label(tr("star_pad_"+i),TypeRole.BODY,LEFT,253+i*19,248);
+        screen.toggle("star_bank",LEFT,86,settings.shipBank,v -> settings.shipBank=v);
+        screen.toggle("star_motion",RIGHT,86,settings.shipMotion,v -> settings.shipMotion=v);
+        screen.toggle("star_fov",LEFT,233,settings.shipFov,v -> settings.shipFov=v);
+        for (int i=0;i<5;i++) screen.label(tr("star_pad_"+i),TypeRole.BODY,LEFT,258+i*18,248);
     }
 
     private void buildSwitches() {
