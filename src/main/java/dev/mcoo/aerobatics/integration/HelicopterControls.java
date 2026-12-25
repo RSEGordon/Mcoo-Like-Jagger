@@ -37,11 +37,13 @@ final class HelicopterControls {
             if(pedals==0) pedals=pad.pedals();
         }
         var status=FlyMeApi.rotorStatus(ctx.instanceId()).orElse(null);
+        var params=FlyMeApi.currentVehicleFlightParams().orElse(null);
+        double agl=params!=null && ctx.instanceId().equals(params.instanceId()) ? params.agl() : Double.NaN;
         if (observing) helicopter.clearMouse();
         var f=helicopter.sample(ctx,caps,status,settings,lever,pedals,
                 pad==null?0:PadInput.shape(pad.pitch(),settings.stickCurve),pad==null?0:PadInput.shape(pad.roll(),settings.stickCurve),
                 observing?0:dx,observing?0:dy,heli.hover.isDown() || pad!=null && pad.hover(),
-                heli.level.isDown() || pad!=null && pad.level(),heli.fine.isDown() || pad!=null && pad.fine());
+                heli.level.isDown() || pad!=null && pad.level(),heli.fine.isDown() || pad!=null && pad.fine(),agl);
         frame.camera().setRotorLook(observing ? frame.lookYaw() : pad==null ? 0 : pad.lookX()*145,
                 observing ? frame.lookPitch() : pad==null ? 0 : -pad.lookY()*65);
         axes.setCollectiveAxes(f.throttle(),f.yaw(),f.pitch(),f.roll());

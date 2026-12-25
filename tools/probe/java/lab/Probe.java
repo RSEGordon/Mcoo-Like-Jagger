@@ -192,7 +192,7 @@ public final class Probe implements ClientModInitializer {
             } else if (PROFILE.equals("heli_pad")) {
                 if ((Boolean)Class.forName("lab.pad.PadCheck").getMethod("heliStep", Minecraft.class, int.class)
                         .invoke(null, mc, t)) stop(mc);
-            } else if (PROFILE.equals("heli_collective")) {
+            } else if (PROFILE.equals("heli_collective") || PROFILE.equals("heli_feel") || PROFILE.equals("heli_roll") || PROFILE.equals("heli_rescue")) {
                 if (HeliCheck.step(mc,t)) stop(mc);
             } else if (PROFILE.equals("helicopter_axes")) {
                 if (BodyFlightCheck.helicopterAxes(mc,t)) stop(mc);

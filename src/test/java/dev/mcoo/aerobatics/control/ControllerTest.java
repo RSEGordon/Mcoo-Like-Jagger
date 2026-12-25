@@ -39,6 +39,8 @@ public final class ControllerTest {
         wallCut();
         shipLanding();
         heliSemiSim();
+        heliRelease();
+        heliRecovery();
         System.out.println("ControllerTest: " + scenarios + " scenarios passed");
     }
 
@@ -63,15 +65,94 @@ public final class ControllerTest {
         // Exit hover by toggling again: collective hands off cleanly at hover trim (0.75).
         f = pilot.sample(attitude(0,0,0),caps,rotor,s,0,0,0,0,0,0,true,false,false);
         check(!pilot.hovering() && Math.abs(f.throttle()-.75f)<.001f,"toggle exits hover at level trim");
-        // Coordinated turn when banked in forward flight; SAS levels bank while holding 15 deg cruise pitch.
+        // Coordinated turn when banked in forward flight; SAS eases both axes back to level.
         var banked = new FlightSimContext("demo","id",0,80,0,0,0,.6,0,15,25,10,20,20,20,false,0,false);
         for(int i=0;i<8;i++) f = pilot.sample(banked,caps,rotor,s,0,0,0,0,0,0,false,false,false);
         check(f.yaw()>.05f,"coordinated turn yaw into right bank");
-        check(f.roll()<0 && Math.abs(f.pitch())<.001f,"SAS levels bank while holding 15 deg cruise pitch");
-        // Steep aerobatics (>50 deg) disables SAS leveling.
+        check(f.roll()<0 && f.pitch()<0,"SAS eases both axes back to level");
+        // Briefly leave the pilot room to continue a steep maneuver.
+        pilot.reset();
         var inverted = attitude(0,0,120);
-        for(int i=0;i<8;i++) f = pilot.sample(inverted,caps,rotor,s,0,0,0,0,0,0,false,false,false);
-        check(Math.abs(f.roll())<.001f,"no SAS interference past 50 deg");
+        for(int i=0;i<10;i++) f = pilot.sample(inverted,caps,rotor,s,0,0,0,0,0,0,false,false,false);
+        check(f.roll()==0,"brief hands-off aerobatic window");
+        scenarios++;
+    }
+
+    private static void heliRelease() {
+        var s = new dev.mcoo.aerobatics.config.Settings();
+        var pilot = new HeliPilot();
+        var caps = new FlightControlCapabilities("id","HELICOPTER",true,2.15f,1.5f,2.5f,180,180,true);
+        for (int sign : new int[] {-1, 1}) {
+            for (int angle : new int[] {7, 8, 9, 49, 50, 51}) {
+                pilot.reset();
+                var c = attitude(0, angle*sign, 0);
+                float last = 0;
+                for (int i=0; i<9; i++) {
+                    var f = pilot.sample(c,caps,null,s,0,0,0,0,0,0,false,false,false);
+                    check(f.pitch()*sign <= last && f.roll()==0 && f.throttle()==.75f,
+                            "smooth hands-off correction at " + angle);
+                    last = f.pitch()*sign;
+                }
+                check(last < -.1f, "correction starts on both sides of the old thresholds");
+            }
+        }
+        pilot.reset();
+        var flat = attitude(0,0,0);
+        for (int i=0; i<12; i++) pilot.sample(flat,caps,null,s,0,0,1,1,0,0,false,false,false);
+        var coast = pilot.sample(flat,caps,null,s,0,0,0,0,0,0,false,false,false);
+        check(coast.roll()>.5 && coast.pitch()>.5, "release retains brief rotation");
+        var reverse = pilot.sample(flat,caps,null,s,0,0,-1,-1,0,0,false,false,false);
+        check(reverse.roll()<0 && reverse.pitch()<0, "opposite cyclic arrests rotation");
+        scenarios++;
+    }
+
+    private static void heliRecovery() {
+        var s = new dev.mcoo.aerobatics.config.Settings();
+        var pilot = new HeliPilot();
+        var caps = new FlightControlCapabilities("id","HELICOPTER",true,2.15f,1.5f,2.5f,180,180,true);
+        var rotor = new dev.flymetothemcoo.api.RotorStatus(1,.75f,.75f,.75f,.75f,0,0,0,true,false);
+        for (int sign : new int[]{-1,1}) {
+            for (double height : new double[]{2, 100, Double.NaN}) {
+                pilot.reset();
+                for (int i=0;i<10;i++) {
+                    pilot.sample(attitude(0,0,sign*(105+2.5f*i)),caps,rotor,s,0,0,0,sign,0,0,false,false,false,height);
+                }
+                for (int i=0;i<20;i++) {
+                    var f=pilot.sample(attitude(0,0,sign*130),caps,rotor,s,0,0,0,0,0,0,false,false,false,height);
+                    if (i==2) check(height==2 ? f.roll()*sign<0 : f.roll()*sign>.6, "terrain shortens coast");
+                    if (i==19) check(height==2 ? f.roll()*sign<0 : f.roll()*sign>0, "recovery direction");
+                }
+                var reverse=pilot.sample(attitude(0,0,sign*150),caps,rotor,s,0,0,0,-sign,0,0,false,false,false,height);
+                check(reverse.roll()*sign<0,"manual roll overrides recovery");
+            }
+            pilot.reset();
+            for(int i=0;i<22;i++) {
+                var f=pilot.sample(attitude(0,0,sign*170),caps,rotor,s,0,0,0,0,0,0,false,false,false);
+                if(i==21) check(f.roll()*sign<0,"slow inversion takes short path");
+            }
+        }
+        pilot.reset();
+        // Same 40-block clearance, but a fast descent shortens the hands-off window.
+        for (double vy : new double[]{0,-.8}) {
+            pilot.reset();
+            var banked=new FlightSimContext("demo","id",0,80,0,0,vy,0,0,0,90,10,20,20,20,false,0,false);
+            for(int i=0;i<5;i++) {
+                var f=pilot.sample(banked,caps,rotor,s,0,0,0,0,0,0,false,false,false,40);
+                if(i==4) check(vy==0 ? f.roll()==0 : f.roll()<0,"closing speed advances recovery");
+            }
+        }
+        pilot.reset();
+        var x=pilot.sample(attitude(0,0,160),caps,rotor,s,0,0,0,0,0,0,false,true,false);
+        check(x.throttle()==0 && x.roll()<0 && x.status().equals("LEVEL"),"unload inverted rotor");
+        var falling=new FlightSimContext("demo","id",0,80,0,0,-.3,0,0,0,30,10,20,20,20,false,0,false);
+        x=pilot.sample(falling,caps,rotor,s,0,0,0,0,0,0,false,false,false);
+        check(x.throttle()>.95 && !pilot.hovering(),"brake descent once upright");
+        x=pilot.sample(attitude(0,0,0),caps,rotor,s,0,0,0,0,0,0,false,false,false);
+        check(pilot.hovering() && x.throttle()==.75f,"recover to hover");
+        pilot.reset();
+        pilot.sample(attitude(0,0,160),caps,rotor,s,0,0,0,0,0,0,false,true,false);
+        x=pilot.sample(attitude(0,0,140),caps,rotor,s,0,0,0,1,0,0,false,true,false);
+        check(x.status().equals("MANUAL") && x.throttle()==.75f && x.roll()>0,"override held rescue");
         scenarios++;
     }
 

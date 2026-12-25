@@ -174,6 +174,10 @@ When both client and server support body-axis controls, you can pitch and roll c
 
 ### Helicopters
 
+**3.1.10 test build** Center the left stick or stop moving the mouse to ease back to level while coasting. Apply opposite cyclic to slow down. Steep banks give you a brief window to continue the maneuver. A fast roll may carry through inverted, while a slow release usually takes the shorter path back. When terrain data is available, low clearance and rapid descent bring recovery forward. Cyclic input always takes priority.
+
+**Emergency recovery** Release the cyclic and collective controls, then tap X. The assist unloads an inverted rotor and adds collective as the rotor turns upright to arrest the descent. With the governor active, it switches to hover near level and brakes horizontal movement. Move the cyclic or collective during recovery to cancel. Once hovering, press Space or controller A to exit. Allow plenty of altitude for rolls and recovery.
+
 Take off manually. Once upright and airborne, engage hover. After a small movement or altitude adjustment, release the controls to hold the new position. Touching down or disabling the rotor governor cancels hover.
 
 | Action | Keyboard and mouse | Controlify |
@@ -182,7 +186,7 @@ Take off manually. Once upright and airborne, engage hover. After a small moveme
 | Yaw | A / D | LB / RB |
 | Pitch and roll | Mouse | Left stick |
 | Look around | Hold Left Alt | Right stick |
-| Toggle hover / level out | Space / X | A / X |
+| Toggle hover / emergency recovery | Space / X | A / X |
 | Fine control | Left Shift | L3 |
 
 ### Droplet starship
@@ -275,7 +279,7 @@ Both F5 views orbit the aircraft's center and share offsets that rotate with the
 
 Throttle or collective, pitch, roll, and supported independent strafing ramp up over roughly 3–5 ticks on a keyboard and return to zero within three ticks. Reversals pass through zero. Keyboard input takes priority on the same axis, and opposing keys cancel. Sticks default to linear response. Positive curve values soften small inputs, negative values sharpen them, and triggers remain proportional.
 
-First person aligns with the nose. Fixed-wing free look allows ±90° of pitch. Small horizontal mouse movements use 75%–100% of normal yaw sensitivity. Auto-leveling ramps up to 65% of manual speed for fixed-wing aircraft and 55% for helicopters.
+First person aligns with the nose. Fixed-wing free look allows ±90° of pitch. Small horizontal mouse movements use 75%–100% of normal yaw sensitivity. Fixed-wing leveling ramps up to 65% of manual speed. Helicopter recovery varies with attitude, speed and ground clearance.
 
 </details>
 

@@ -78,7 +78,7 @@ for profile in sys.argv[1:]:
         for old in (game/'mods').glob('hiore-*.jar'):
             old.unlink()
         shutil.copy2(lab/'deps/hiore-26.56.79+26.2.jar', game/'mods')
-    if profile in ('bank_look','plane_feel','body_loop') and os.getenv('LAB_CAMERA_MODS'):
+    if profile in ('bank_look','plane_feel','body_loop','heli_feel','heli_roll','heli_rescue','heli_collective','heli_pad') and os.getenv('LAB_CAMERA_MODS'):
         mods = Path(os.environ['LAB_CAMERA_MODS'])
         fly, = mods.glob('flymetothemcoo-26.*.jar')
         hiore, = mods.glob('hiore-26.*.jar')
