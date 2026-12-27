@@ -3,7 +3,6 @@ package lab;
 import dev.flymetothemcoo.api.FlyMeApi;
 import dev.flymetothemcoo.api.ShipProgram;
 import dev.mcoo.aerobatics.AerobaticsClient;
-import dev.mcoo.aerobatics.ui.AerobaticsScreen;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -22,10 +21,13 @@ public final class ShipCheck {
         System.out.println("[ROLL] "+source+" "+tick+" "+roll);
         if (tick<=3 && roll<=0 || tick==4 && roll!=0 || tick>4 && roll>=0) throw new AssertionError("roll reversal "+roll);
     }
-    private static double ground, x, z, peakBank;
+    private static double ground, x, z, peakBank, resumedSpeed;
     private static boolean touched;
     private static double serverX,serverZ;
     private static boolean serverGround, descending;
+    private static int touchdownTick = -1;
+    private static int coastStart = -1;
+    private static int settleTicks;
 
     public static void frame(Minecraft mc,int t,String mode,String input) throws Exception {
         var p = FlyMeApi.currentVehicleAttitude().orElseThrow();
@@ -52,19 +54,69 @@ public final class ShipCheck {
         System.out.println("[LAB] "+message);
     }
 
-    static boolean coast(Minecraft mc,int t,boolean supported) throws Exception {
+    static boolean coast(Minecraft mc, int t, String profile) throws Exception {
+        boolean supported = !profile.equals("ship_fallback");
         if(t==0) {
             mc.player.connection.sendCommand("flymetothemcoo proxy def aerobatics:droplet");
             var cfg=AerobaticsClient.settings();
             cfg.shipTether=cfg.shipBank=cfg.shipLevel=false;
         }
-        if(t<40) return false;
+        if (t < 40) return false;
+        if (coastStart < 0) {
+            if (FlyMeApi.currentVehicleAttitude().filter(p -> p.localPlayerPiloting()
+                    && "SPACESHIP".equals(p.flightProfile())).isEmpty()) {
+                if (t >= 200) throw new AssertionError("no negotiated ship pilot after summon");
+                return false;
+            }
+            coastStart = t;
+            System.out.println("[LAB] seated pilot at " + t);
+        }
+        t = t - coastStart + 40 - settleTicks;
         var keys=AerobaticsClient.controls().ship;
         keys.rise.setDown(t<85);
         keys.thrust.setDown(t>=85 && t<115);
-        keys.coast.setDown(t>=130 && t<225);
-        var p=FlyMeApi.currentVehicleAttitude().orElseThrow();
-        if(t==129) check(p.velocityZ()*20>44 && AerobaticsClient.shipFov()>2,"cruise and FOV");
+        boolean holding = profile.equals("ship_gap_hold");
+        keys.coast.setDown(t>=130 && t<(holding ? 242 : 225));
+        boolean brake = profile.equals("ship_gap_cancel"), expired = profile.equals("ship_gap_timeout");
+        boolean menu = profile.equals("ship_gap_menu");
+        boolean cancel = brake || expired || menu;
+        if (profile.startsWith("ship_gap")) {
+            int start = holding ? 222 : 235;
+            int duration = expired ? 9 : 2;
+            keys.brake.setDown(brake && t == start+1);
+            if (menu && t == start+1) dev.mcoo.aerobatics.ui.AerobaticsScreen.open();
+            if (menu && t == start+2) mc.gui.screen().onClose();
+            if (t == start) Probe.withholdPose = true;
+            if (t > start && t <= start+duration) {
+                check(mc.player.isPassenger() && FlyMeApi.currentVehicleAttitude().isEmpty()
+                        && FlyMeApi.currentControlCapabilities().isEmpty() && !AerobaticsClient.flying(),
+                        "suppressed pose and released authority at " + t);
+                if (t == start+duration) Probe.withholdPose = false;
+                return false;
+            }
+            if (t == start+duration+3) check(AerobaticsClient.flying(), "fresh pose and control after gap");
+            if (t == start) return false;
+        }
+        int sampleTick = t;
+        var p=FlyMeApi.currentVehicleAttitude().orElseThrow(() -> new AssertionError(
+                "missing coast attitude t=" + sampleTick + " mounted=" + mc.player.isPassenger()
+                + " focus=" + mc.isWindowActive() + " control=" + AerobaticsClient.flying()
+                + " caps=" + FlyMeApi.currentControlCapabilities().isPresent()));
+        if (!p.localPlayerPiloting() || !"SPACESHIP".equals(p.flightProfile()))
+            throw new AssertionError("coast lost pilot at " + t);
+        if (t == 130) check(dev.mcoo.aerobatics.integration.FlyMeCapabilities.coastAvailable() == supported,
+                "coast negotiation matches host");
+        if (t == 129) {
+            // Wait for the server to show full cruise before turning. Thrust
+            // stays released and every sample must be fresh during this wait.
+            if (p.velocityZ() * 20 <= 44 && settleTicks < 40) {
+                settleTicks++;
+                return false;
+            }
+            check(p.velocityZ() * 20 > 44 && AerobaticsClient.shipFov() > 2,
+                    "cruise and FOV speed=" + p.velocityZ() * 20
+                            + " fov=" + AerobaticsClient.shipFov() + " extraTicks=" + settleTicks);
+        }
         if(t>=140 && t<210 && Math.abs(p.yaw())<164) Probe.mouse(28,0);
         if(t%10==0) System.out.printf(Locale.ROOT,"[LAB] drift t=%d yaw=%.1f vx=%.2f vz=%.2f%n",t,p.yaw(),20*p.velocityX(),20*p.velocityZ());
         if(t==220) {
@@ -72,7 +124,14 @@ public final class ShipCheck {
             check(supported ? p.velocityZ()*20>44 && Math.abs(p.velocityX())<.02 : p.velocityZ()<0,
                     "ship coast supported="+supported+" speedZ="+20*p.velocityZ());
         }
-        if(t==280) check(p.velocityZ()*20 < -38,"cruise reacquired after release");
+        // The host may decelerate while we have no lease. On a fresh sample
+        // hold the actual velocity, never boost back to a cached old velocity.
+        if (holding && t == 234) resumedSpeed = p.velocityZ() * 20;
+        if (holding && t >= 235 && t < 242)
+            check(resumedSpeed > 35 && Math.abs(p.velocityX()*20) < .02 &&
+                    Math.abs(p.velocityZ()*20 - resumedSpeed) < .02, "coast held after gap speedZ=" + resumedSpeed);
+        if(t==280) check(cancel ? Math.abs(p.velocityZ()*20) < 1 : p.velocityZ()*20 < -38,
+                (cancel ? "cancelled resume " + profile : "cruise reacquired after release") + " speedZ=" + p.velocityZ()*20);
         return t>=281;
     }
 
@@ -81,9 +140,21 @@ public final class ShipCheck {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             mc.player.connection.sendCommand("flymetothemcoo proxy def aerobatics:droplet");
         }
-        if (t==32) AerobaticsScreen.open();
-        if (t==46) Probe.shot(mc);
-        if (t==53) mc.gui.setScreen(null);
+        if (t==24) net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(72));
+        if (t==32) HubCheck.card(mc);
+        if (t==46) {
+            var screen=mc.gui.screen();
+            check(GarageCheck.field(screen,"page").toString().equals("SHIP"),"hub opened piloted ship");
+            HubCheck.shot(mc,"piloted-ship");
+            var cfg=AerobaticsClient.settings();
+            boolean before=cfg.enabled;
+            HubCheck.nav(screen,"flight");
+            GarageCheck.click(HubCheck.widgets(screen,dev.hiore.components.OreToggle.class).getFirst(),.5f);
+            check(cfg.spaceshipEnabled && cfg.enabled!=before,"plane toggle independent while piloting ship");
+            GarageCheck.click(HubCheck.widgets(screen,dev.hiore.components.OreToggle.class).getFirst(),.5f);
+            HubCheck.nav(screen,"ship");
+        }
+        if (t==53) mc.gui.screen().onClose();
         if (t<60) return false;
         var p=FlyMeApi.currentVehicleAttitude().orElseThrow();
         var keys = AerobaticsClient.controls().ship;
@@ -109,7 +180,7 @@ public final class ShipCheck {
         String input="";
         for (var key : keys.all) if (key.isDown()) input += key.getTranslatedKeyMessage().getString() + " ";
         if(dx!=0) input+="mouse="+dx;
-        if(t<550) frame(mc,t,AerobaticsClient.settings().shipTether?"tether":"direct",input.trim());
+        frame(mc,t,AerobaticsClient.settings().shipTether?"tether":"direct",input.trim());
         if(t==97) check(!p.onGround() && p.y()>ground+.3,"Space launch");
         if(t==145) check(p.velocityZ()*20>40,"cruise after release");
         if(t==182) check(FlyMeApi.currentVehicleStatus().orElseThrow().afterburner() && p.velocityZ()*20>51,"hold boost");
@@ -125,21 +196,36 @@ public final class ShipCheck {
         // automatic descent phase releases the flight lock and permits docking.
         if (t>=398 && FlyMeApi.currentShipProgram().map(ShipProgram::phase).orElse(null) == ShipProgram.Phase.DESCENDING)
             descending = true;
-        if (descending && t<=545) {
+        if (descending) {
             var server = mc.getSingleplayerServer();
             var uuid = mc.player.getUUID();
             server.submit(() -> {
                 var v = server.getPlayerList().getPlayer(uuid).getVehicle();
                 if (!serverGround && Math.abs(v.getY()-ground)<.01) {
                     serverGround=true; serverX=v.getX(); serverZ=v.getZ();
+                    System.out.println("[LAB] server touchdown tick="+t+" y="+v.getY());
                 }
                 if (serverGround && Math.hypot(v.getX()-serverX,v.getZ()-serverZ)>.001) throw new AssertionError("server slide");
             }).join();
         }
-        if(t>=400 && p.onGround() && Math.abs(p.y()-ground)<.001 && !touched) { touched=true; x=p.x(); z=p.z(); System.out.println("[LAB] touchdown tick="+t); }
-        if(t==545) check(descending && serverGround,"automatic descent and server touchdown stable");
-        if(t==545) check(touched && p.onGround() && Math.hypot(p.x()-x,p.z()-z)<.15,"landing drift="+Math.hypot(p.x()-x,p.z()-z));
-        return t>559;
+        if(descending && p.onGround() && Math.abs(p.y()-ground)<.001 && !touched) {
+            touched=true;
+            touchdownTick=t;
+            x=p.x();
+            z=p.z();
+            System.out.println("[LAB] touchdown tick="+t);
+        }
+        if (t==545) System.out.println("[LAB] original landing checkpoint height="+(p.y()-ground)
+                +" descending="+descending+" serverGround="+serverGround);
+        if (touched && (!p.onGround() || Math.hypot(p.x()-x,p.z()-z)>=.15))
+            throw new AssertionError("lost contact or drifted at " + t);
+        // Check the whole first second on the ground on both endpoints. Entry
+        // altitude is not fixed and the final flare is deliberately only 0.4 m/s.
+        if (t > 640) throw new AssertionError("landing timeout at y="+p.y());
+        if (!touched || t - touchdownTick < 20) return false;
+        check(descending && serverGround,"automatic descent and server touchdown stable");
+        check(p.onGround() && Math.hypot(p.x()-x,p.z()-z)<.15,"landing drift="+Math.hypot(p.x()-x,p.z()-z));
+        return true;
     }
 
     static boolean reticle(Minecraft mc,int t) {

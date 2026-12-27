@@ -227,6 +227,7 @@ final class DriftCheck {
     }
 
     private static int absTicks, tcsTicks, wheelSamples;
+    private static float peakDriveSlip;
     private static long lastSample = -1;
     static boolean assists(Minecraft mc, int t) {
         var cfg = AerobaticsClient.settings();
@@ -252,18 +253,27 @@ final class DriftCheck {
                 throw new AssertionError("invalid wheel feedback");
             wheelSamples++;
             lastSample = frame.physicsTick();
+            if (t < 215) for (var wheel : frame.wheels()) {
+                if (wheel.grounded() && wheel.driven()) peakDriveSlip = Math.max(peakDriveSlip, wheel.slipRatio());
+            }
         }
         int flags = GroundProvider.interventions();
         if ((flags & 1) != 0 && t > 215 && ++absTicks == 6) Probe.shot(mc);
         if ((flags & 2) != 0 && t < 215 && ++tcsTicks == 6) Probe.shot(mc);
         if (t == 320) Probe.shot(mc);
         if (t % 20 == 0) System.out.println("[LAB] tyres " + t + " v=" + car.forwardSpeedMps()
-                + " frames=" + wheelSamples + " abs=" + absTicks + " tcs=" + tcsTicks);
+                + " frames=" + wheelSamples + " abs=" + absTicks + " tcs=" + tcsTicks
+                + " peakDriveSlip=" + peakDriveSlip);
         if (car.reversing() || car.handbraking()) throw new AssertionError("wrong brake channel");
         if (t == 215 && car.forwardSpeedMps() < 5) throw new AssertionError("TCS blocked acceleration");
         if (t == 340) {
-            if (wheelSamples < 60 || absTicks == 0 || tcsTicks == 0 || Math.abs(car.forwardSpeedMps()) > .1)
-                throw new AssertionError("missing assists or failed to stop");
+            if (wheelSamples < 60 || absTicks == 0 || Math.abs(car.forwardSpeedMps()) > .1)
+                throw new AssertionError("missing wheel frames, ABS or stop");
+            // Newer packs can accelerate on ice without exceeding the traction
+            // threshold. spin_tcs separately requires real slip AND intervention.
+            if ((peakDriveSlip > .16f) != (tcsTicks > 0))
+                throw new AssertionError("traction control disagrees with measured slip " + peakDriveSlip);
+            System.out.println("[LAB] ice ABS=" + absTicks + " TCS=" + tcsTicks + " peakDriveSlip=" + peakDriveSlip);
             cfg.groundEnabled = false;
             AerobaticsClient.changed();
         }
@@ -337,7 +347,7 @@ final class DriftCheck {
             var field=AerobaticsScreen.class.getDeclaredField("host");
             field.setAccessible(true);
             var host=(dev.hiore.adapter262.HiOreHost)field.get(mc.gui.screen());
-            var sliders=host.scene().root().children().stream().filter(dev.hiore.components.OreSlider.class::isInstance)
+            var sliders=HubCheck.descendants(host.scene().root()).filter(dev.hiore.components.OreSlider.class::isInstance)
                     .map(dev.hiore.components.OreSlider.class::cast).toList();
             if(sliders.size()!=(i==0?8:7)) throw new AssertionError("drive sliders");
             for(var slider:sliders.subList(0,sliders.size()-5)) {
@@ -349,7 +359,7 @@ final class DriftCheck {
         }
         if(n==70) {
             var host = (dev.hiore.adapter262.HiOreHost) GarageCheck.field(mc.gui.screen(), "host");
-            var save = host.scene().root().children().stream()
+            var save = HubCheck.descendants(host.scene().root())
                     .filter(dev.hiore.components.OreButton.class::isInstance).toList().getLast();
             GarageCheck.click(save, .5f);
             cfg.groundDistance=-3;
@@ -560,9 +570,7 @@ final class DriftCheck {
             AerobaticsScreen.open();
         }
         if (t == 6 || t == 21) {
-            var page = AerobaticsScreen.class.getDeclaredMethod("switchPage", int.class);
-            page.setAccessible(true);
-            page.invoke(mc.gui.screen(), t == 6 ? 1 : 0);
+            HubCheck.nav(mc.gui.screen(), t == 6 ? "road" : "flight");
         }
         if (t == 15) Probe.shot(mc);
         if (t == 28) {
@@ -622,36 +630,32 @@ final class DriftCheck {
             AerobaticsScreen.open();
         }
         if (t == 6) {
-            var page = AerobaticsScreen.class.getDeclaredMethod("switchPage", int.class);
-            page.setAccessible(true);
-            page.invoke(mc.gui.screen(), 1);
+            HubCheck.nav(mc.gui.screen(), "road");
         }
         if (t==7 || t==9) Probe.shot(mc);
         if (t==8 || t==10) {
-            var section=AerobaticsScreen.class.getDeclaredMethod("roadSection",int.class);
-            section.setAccessible(true);
-            section.invoke(mc.gui.screen(),t==8?1:2);
+            HubCheck.nav(mc.gui.screen(), t == 8 ? "aids" : "input");
         }
         if (t == 12 || t == 19) {
-            var hostField = AerobaticsScreen.class.getDeclaredField("host");
-            hostField.setAccessible(true);
-            var host = (dev.hiore.adapter262.HiOreHost)hostField.get(mc.gui.screen());
             var brakeKeys = AerobaticsClient.controls().ground;
-            var swap = host.scene().root().children().stream().filter(dev.hiore.components.OreButton.class::isInstance)
-                    .filter(w -> w.bounds().width() == 280).findFirst().orElseThrow();
-            GarageCheck.click(swap, .5f);
+            var buttons = HubCheck.widgets(mc.gui.screen(),dev.hiore.components.OreButton.class);
+            GarageCheck.click(buttons.getLast(), .5f);
             if (!brakeKeys.footbrake.matches(InputConstants.Type.KEYSYM.getOrCreate(t == 12 ? 32 : 340))
                     || !brakeKeys.handbrake.matches(InputConstants.Type.KEYSYM.getOrCreate(t == 12 ? 340 : 32)))
                 throw new AssertionError("brake swap");
             System.out.println("[LAB] swapped brakes: " + brakeKeys.footbrake.getTranslatedKeyMessage().getString());
-            var sliders = host.scene().root().children().stream().filter(dev.hiore.components.OreSlider.class::isInstance)
-                    .map(dev.hiore.components.OreSlider.class::cast).toList();
-            if(sliders.size()!=4) throw new AssertionError("only curve and camera in driver settings");
+            HubCheck.nav(mc.gui.screen(),"camera");
+            if (HubCheck.widgets(mc.gui.screen(),dev.hiore.components.OreSlider.class).size()!=3)
+                throw new AssertionError("missing camera section");
+            HubCheck.nav(mc.gui.screen(),"aids");
+            var sliders = HubCheck.widgets(mc.gui.screen(),dev.hiore.components.OreSlider.class);
+            if(sliders.size()!=1) throw new AssertionError("steering curve");
             var slider=sliders.getFirst();
             var bounds=slider.bounds();
             float x=bounds.x()+bounds.width()*(t==12?.25f:.925f), y=bounds.y()+bounds.height()*.5f;
             if(!slider.pointerDown(x,y)) throw new AssertionError("slider disabled");
             slider.pointerUp(x,y);
+            HubCheck.nav(mc.gui.screen(),"input");
             if(cfg.groundGear!=-.35 || cfg.groundDrift!=.85) throw new AssertionError("driver settings changed tune");
         }
         if (t == 15) Probe.shot(mc);

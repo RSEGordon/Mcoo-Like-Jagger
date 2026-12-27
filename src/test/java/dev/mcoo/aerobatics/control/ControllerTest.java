@@ -26,6 +26,7 @@ public final class ControllerTest {
         resetAndFreeLook();
         trimAndInversion();
         planePitchBand();
+        fixedWingInertia();
         gradualRecovery();
         rotorSafety();
         hoverHeadingAndRecapture();
@@ -39,6 +40,7 @@ public final class ControllerTest {
         shipLaunch();
         programStages();
         wallCut();
+        resumeCoast();
         shipLanding();
         heliSemiSim();
         heliRelease();
@@ -173,6 +175,24 @@ public final class ControllerTest {
 
     private static float driveShip(ShipPilot ship,float power,boolean boost) {
         return ship.sample(false,0,0,power,0,0,0,0,0,0,false,true,boost,false,0).drive();
+    }
+
+    private static void resumeCoast() {
+        var ship = new ShipPilot();
+        for (float target : new float[]{Float.NaN, Float.POSITIVE_INFINITY, -1, 0, 1.1f}) {
+            ship.restoreForwardCruise(target);
+            check(driveShip(ship, 0, false) == 0, "invalid or reverse set point");
+        }
+        ship.restoreForwardCruise(.4f);
+        ship.restoreForwardCruise(1);
+        check(driveShip(ship, 0, false) == .4f, "retain fractional cruise without overriding a new target");
+        ship.cutThrottle(true);
+        ship.restoreForwardCruise(.4f);
+        check(driveShip(ship, 0, false) == 0, "cannot resume after wall cut");
+        ship.restoreForwardCruise(.4f);
+        ship.reset();
+        check(driveShip(ship, 0, false) == 0, "reset clears restored cruise");
+        scenarios++;
     }
 
     private static void wallCut() {
@@ -552,6 +572,34 @@ public final class ControllerTest {
         check(folded.pitch() == 0 && folded.roll() > 0, "normalize before applying pitch band");
         check(FlightController.levelBody(attitude(0, 8, 0), body, 0, 0, 0).pitch() < 0,
                 "exact leveling remains available for landing");
+        scenarios++;
+    }
+
+    private static void fixedWingInertia() {
+        var caps = new FlightControlCapabilities("id", "AIRPLANE", true, 2, 2, 3, 180, 180, true);
+        for (int sign : new int[]{-1, 1}) for (int up : new int[]{-1, 1}) {
+            var controller = new FlightController(() -> true);
+            float pitch = sign * 28, rate = 0;
+            float bank = up < 0 ? 180 : 0;
+            // A delayed control stream with residual angular velocity on release.
+            float[] commands = new float[4];
+            for (int t = 0; t < 95; t++) {
+                int slot = t % commands.length;
+                float applied = commands[slot];
+                var frame = sample(controller, attitude(0, pitch, bank), caps, IDLE, true);
+                commands[slot] = frame.pitch();
+                if (applied == 0) rate *= .85f;
+                else rate += (applied * caps.pitchRate() - rate) * .35f;
+                pitch += up * rate;
+                check(sign * pitch > 14, "aero recovery overshot the band " + pitch);
+            }
+            check(Math.abs(pitch - 15 * sign) < .5, "aero recovery near band edge " + pitch);
+            var inside = attitude(0, 7 * sign, bank);
+            check(sample(controller, inside, caps, IDLE, true).pitch() == 0, "hold pitch within band");
+            var manual = new Input(1, -1, .5f, 0, false);
+            var frame = sample(controller, inside, caps, manual, true);
+            check(frame.pitch() == -1 && frame.roll() == .5f && frame.throttle() == 1, "full manual authority");
+        }
         scenarios++;
     }
 

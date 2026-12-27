@@ -1,294 +1,338 @@
 package dev.mcoo.aerobatics.ui;
 
+import dev.flymetothemcoo.api.FlyMeApi;
+import dev.flymetothemcoo.api.VehicleAttitude;
 import dev.hiore.adapter262.Fabric26Clipboard;
+import dev.hiore.adapter262.Fabric26KeybindBridge;
 import dev.hiore.adapter262.Fabric26ResourceProvider;
 import dev.hiore.adapter262.Fabric26SoundBridge;
 import dev.hiore.adapter262.Fabric26TextMeasurer;
 import dev.hiore.adapter262.Fabric26TextSource;
 import dev.hiore.adapter262.Fabric26TimeSource;
 import dev.hiore.adapter262.HiOreHost;
+import dev.hiore.adapter262.HiOreModHubScreen;
 import dev.hiore.adapter262.HiOreScreenRegistry;
+import dev.hiore.adapter262.OreGuiScale;
 import dev.hiore.api.FitPolicy;
 import dev.hiore.components.ComponentContext;
-import dev.hiore.components.ControlSize;
-import dev.hiore.components.LabelOverflow;
 import dev.hiore.components.LiteralText;
-import dev.hiore.components.OreButton;
-import dev.hiore.components.OreDivider;
-import dev.hiore.components.OreIconButton;
-import dev.hiore.components.OreIcons;
+import dev.hiore.components.OreIcon;
 import dev.hiore.components.OreLabel;
 import dev.hiore.components.OreModSwitcherDrawer;
-import dev.hiore.components.OreSlider;
-import dev.hiore.components.OreSurface;
-import dev.hiore.components.OreTabs;
-import dev.hiore.components.OreToggle;
 import dev.hiore.components.OreWidget;
-import dev.hiore.components.Orientation;
-import dev.hiore.components.SliderMode;
-import dev.hiore.components.SurfaceVariant;
 import dev.hiore.components.TextAlign;
+import dev.hiore.components.platform.TextMetrics;
 import dev.hiore.components.scene.SceneBuilder;
-import dev.hiore.layout.LayoutStyle;
-import dev.hiore.theme.ButtonVariant;
-import dev.hiore.theme.OreTokens;
+import dev.hiore.core.geom.Insets;
+import dev.hiore.core.geom.Rect2f;
+import dev.hiore.theme.ColorRole;
 import dev.hiore.theme.Space;
 import dev.hiore.theme.TypeRole;
 import dev.mcoo.aerobatics.AerobaticsClient;
 import dev.mcoo.aerobatics.config.Settings;
-import dev.mcoo.aerobatics.integration.FlightProvider;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.function.DoubleConsumer;
+import dev.mcoo.aerobatics.config.WorkshopDraft;
+import dev.mcoo.aerobatics.ui.generated.ControlPanelAotScene;
+import java.util.Objects;
+import java.util.function.Predicate;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 
-/** A single local settings screen, reachable from either the HiOre drawer or a key mapping. */
+/** One mounted HiOre host for the whole Vue settings panel, including the garage draft. */
 public final class AerobaticsScreen extends Screen {
     private static final String ID = AerobaticsClient.MOD_ID + ":settings";
     private static final String UI = AerobaticsClient.MOD_ID + ".ui.";
-    static final int LEFT = 24, RIGHT = 304, ROW = 38;
-    private static final int CAMERA_TOP = 354;
-    record Selection(String id,String name,double[] min,double[] max,float[] drive,
-                     Settings draft, java.util.function.Predicate<Settings> submit,
-                     dev.mcoo.aerobatics.config.WorkshopDraft workshop) {}
+    private static final int WIDTH = 768, HEIGHT = 464;
+    private static final String VERSION = FabricLoader.getInstance().getModContainer(AerobaticsClient.MOD_ID)
+            .orElseThrow().getMetadata().getVersion().getFriendlyString().split("\\+")[0];
+
+    record Selection(String id, String name, double[] min, double[] max, float[] drive,
+                     Settings draft, Predicate<Settings> submit, WorkshopDraft workshop) {}
+
     public static void registerPreviewEditor() {
-        dev.mcoo.aerobatics.integration.PreviewApi.register(()->AerobaticsClient.settings().groundEnabled,
-                (id,name,min,max,drive)->Minecraft.getInstance().gui.setScreen(new AerobaticsScreen(
-                        new Selection(id,name,min,max,drive,AerobaticsClient.settings().draft(id),null,null))));
+        dev.mcoo.aerobatics.integration.PreviewApi.register(() -> AerobaticsClient.settings().groundEnabled,
+                (id, name, min, max, drive) -> Minecraft.getInstance().gui.setScreen(new AerobaticsScreen(
+                        new Selection(id, name, min, max, drive, AerobaticsClient.settings().draft(id), null, null))));
     }
+
+    enum Page {
+        FLIGHT("flight"), GROUND("road"), SHIP("ship"), HELI("heli");
+        final String key;
+        Page(String key) { this.key = key; }
+    }
+    enum Section {
+        CONTROL("control"), AIDS("aids"), BINDINGS("input"), CAMERA("camera");
+        final String key;
+        Section(String key) { this.key = key; }
+    }
+
     private final Selection garage;
+    private final Screen parent;
     private final Settings settings;
-    private final boolean road;
-    enum Page { FLIGHT, GROUND, SHIP, HELI }
-    enum RoadPage { QUICK, AIDS, DETAILS }
-    private final Page page;
-    private final RoadPage roadPage;
-    private final String carId;
-    private final BindingEditor editor;
-    private Runnable refreshStatus = () -> {};
+    private Page page;
+    private Section section = Section.CONTROL;
+    private String carId;
+    private BindingEditor editor;
     private HiOreHost host;
-    private ComponentContext context;
+    private OreWidget layout;
+    private Runnable restoreFont;
+    private Runnable refreshStatus = () -> {};
+    private OreLabel saved;
     private int pendingSave;
-    private int contentOffset;
 
-    private AerobaticsScreen() {
-        this(AerobaticsClient.driving() ? Page.GROUND : AerobaticsClient.spaceshipPiloting() ? Page.SHIP
-                : AerobaticsClient.helicopter() ? Page.HELI : Page.FLIGHT, RoadPage.QUICK, null);
-    }
-
-    AerobaticsScreen(Selection selection) { this(Page.GROUND, RoadPage.QUICK, selection); }
-
-    private AerobaticsScreen(Page page, RoadPage roadPage, Selection selection) {
-        super(Component.literal(selection==null ? "Mcoo Like Jagger" : tr("garage_tune")));
-        garage=selection;
-        settings=garage==null ? AerobaticsClient.settings() : garage.draft();
-        this.page = page;
-        road = page == Page.GROUND;
-        this.roadPage = roadPage;
-        carId = garage!=null ? garage.id() : road ? currentCar() : null;
-        if (road && garage==null) settings.selectCar(carId);
-        editor = new BindingEditor(this, page);
-    }
-
-    public static void register() {
-        HiOreScreenRegistry.register(new HiOreScreenRegistry.Entry(ID, new LiteralText("Mcoo Like Jagger"),
-                OreIcons.DOT, null, 110, () -> Minecraft.getInstance().player != null, () -> {
-                    Minecraft client = Minecraft.getInstance();
-                    if (!(client.gui.screen() instanceof AerobaticsScreen)) {
-                        client.gui.setScreen(new AerobaticsScreen());
-                    }
-                }));
-    }
-
-    public static void open() {
-        HiOreScreenRegistry.open(ID);
-    }
-
-    @Override
-    protected void init() {
-        // Recalculate the integer font scale on monitor and framebuffer changes.
-        editor.bindInput();
-        if (host != null && host.isMounted()) host.unmount();
-        refreshStatus = () -> {};
-        var window = Minecraft.getInstance().getWindow();
-        int scale = Math.clamp(Math.min((window.getWidth()-24)/608,(window.getHeight()-24)/516),2,5);
-        contentOffset = 0;
-        host = HiOreHost.mount(this, SceneBuilder.create(608, 516).preferredGuiScale(scale)
-                .fitPolicy(FitPolicy.CONTAIN).maxFitScale(1f).fitMargin(12).padding(Space.NONE).gap(Space.NONE).build());
-        ((OreSurface) host.scene().root()).setVariant(SurfaceVariant.CARD);
-        var source = new Fabric26TextSource();
-        var theme = OreTokens.DARK;
-        context = new ComponentContext(theme, source, new Fabric26TextMeasurer(source, theme),
-                new Fabric26Clipboard(), new Fabric26SoundBridge(), editor.new BindingNames(),
-                new Fabric26TimeSource(), null).setResourceProvider(new Fabric26ResourceProvider(theme));
-        if (garage!=null) {
-            new GaragePage(this, context, garage).build();
-            return;
-        }
-        put(new OreIconButton(context, OreIcons.MENU, 12, () -> host.openModSwitcher(ID)), 9, 7, 12, 12);
-        label(getTitle().getString(), TypeRole.BODY, 30, 7, 340);
-        var tabs = new OreTabs(context, OreTabs.TabPlacement.TOP, List.of(
-                OreTabs.Tab.of(new LiteralText(tr("flight_tab"))), OreTabs.Tab.of(new LiteralText(tr("road_tab"))),
-                OreTabs.Tab.of(new LiteralText(tr("ship_tab"))), OreTabs.Tab.of(new LiteralText(tr("heli_tab")))));
-        tabs.setSizing(OreTabs.TabSizing.EQUAL);
-        tabs.select(page.ordinal());
-        tabs.setOnSelect(this::switchPage);
-        put(tabs, LEFT, 30, 560, 26);
-        put(new OreIconButton(context, OreIcons.CLOSE, 14, this::onClose), 585, 6, 14, 14);
-        put(new OreDivider(context, Orientation.HORIZONTAL), 1, 25, 606, 2);
-        contentOffset = 32;
-        if (road) {
-            var ground = new GroundPage(this, context, settings);
-            ground.build(roadPage, carId, editor);
-            refreshStatus = ground::refreshStatus;
-            var hint=label(tr("road_hint"),TypeRole.LABEL,LEFT,460,560);
-            if (roadPage == RoadPage.DETAILS) editor.showHint(hint);
-            refreshStatus.run();
-            return;
-        }
-        var flight = new FlightPage(this, context, settings);
-        flight.build(page);
-        refreshStatus = flight::refreshStatus;
-        put(new OreDivider(context, Orientation.VERTICAL), 279, 132, 2, 209);
-        editor.build(context);
-        put(new OreDivider(context, Orientation.HORIZONTAL), LEFT, CAMERA_TOP, 560, 2);
-        buildCamera();
-        put(new OreDivider(context, Orientation.HORIZONTAL), LEFT, CAMERA_TOP + 92, 560, 2);
-        var hint = label("", TypeRole.BODY, LEFT, CAMERA_TOP + 105, 560);
-        editor.showHint(hint);
-        refreshStatus.run();
-    }
-
-    private void switchPage(int next) {
-        if (next == page.ordinal() || editor.capturing() >= 0) return;
-        Minecraft.getInstance().gui.setScreen(new AerobaticsScreen(Page.values()[next], RoadPage.QUICK, null));
-    }
-
-    void toggle(String id, int x, int y, boolean value, java.util.function.Consumer<Boolean> setter) {
-        label(tr(id), TypeRole.BODY, x, y+4, 191);
-        var toggle = put(new OreToggle(context), x+200, y, 32, 20);
-        toggle.setOn(value);
-        toggle.setOnChanged(on -> { setter.accept(on); changed(); });
+    static Page initialPage() {
+        // Opening the hub suspends inputs. The pilot's actual vehicle remains available.
+        var player = Minecraft.getInstance().player;
+        if (player == null || !player.isPassenger()) return Page.FLIGHT;
+        if (currentCar() != null) return Page.GROUND;
+        return switch (FlyMeApi.currentVehicleAttitude().filter(VehicleAttitude::localPlayerPiloting)
+                .map(VehicleAttitude::flightProfile).orElse("")) {
+            case Settings.SPACESHIP -> Page.SHIP;
+            case "HELICOPTER" -> Page.HELI;
+            default -> Page.FLIGHT;
+        };
     }
 
     private static String currentCar() {
-        if (!AerobaticsClient.groundAvailable()) return null;
-        return dev.flymetothemcoo.api.FlyMeApi.currentGroundStatus().map(s -> s.instanceId()).orElse(null);
+        if (Minecraft.getInstance().player == null || !AerobaticsClient.groundAvailable()) return null;
+        return FlyMeApi.currentGroundStatus().map(s -> s.instanceId()).orElse(null);
     }
 
-    void roadSection(int next) {
-        if (editor.capturing() >= 0) return;
-        Minecraft.getInstance().gui.setScreen(new AerobaticsScreen(Page.GROUND, RoadPage.values()[next], null));
+    AerobaticsScreen(Selection selection) { this(Page.GROUND, selection, null); }
+
+    private AerobaticsScreen(Page page, Selection selection, Screen parent) {
+        super(Component.literal(selection == null ? "Mcoo Like Jagger" : tr("garage_tune")));
+        this.parent = parent;
+        garage = selection;
+        settings = garage == null ? AerobaticsClient.settings() : garage.draft();
+        this.page = page;
     }
 
-    @Override public void onClose() {
-        if (garage!=null && HiOreScreenRegistry.open("flymetothemcoo:garage")) return;
-        super.onClose();
-    }
-
-    OreSlider slider(String title, double initial, double fallback, double min, double max,
-                             String format, DoubleConsumer update, int x, int top, int width,
-                             List<Runnable> resets) {
-        label(tr(title), TypeRole.BODY, x, top, width - 70);
-        OreLabel value = put(new OreLabel(context, new LiteralText(String.format(Locale.ROOT, format, initial)),
-                TypeRole.LABEL, LabelOverflow.ELLIPSIS, 68, 1, TextAlign.END), x + width - 68, top + 1, 68, 10);
-        OreSlider slider = put(new OreSlider(context, SliderMode.CONTINUOUS), x, top + 14, width, 16);
-        slider.setValue((float) ((initial - min) / (max - min)));
-        DoubleConsumer apply = next -> {
-            update.accept(next);
-            value.setText(new LiteralText(String.format(Locale.ROOT, format, next)));
+    public static void register() {
+        Runnable open = () -> {
+            Minecraft client = Minecraft.getInstance();
+            Screen current = client.gui.screen();
+            if (!(current instanceof AerobaticsScreen)) {
+                client.gui.setScreen(new AerobaticsScreen(initialPage(), null, HiOreHub.parent(current)));
+            }
         };
-        resets.add(() -> {
-            slider.setValue((float) ((fallback - min) / (max - min)));
-            apply.accept(fallback);
-        });
-        slider.setOnChanged(fraction -> {
-            double resolution = max > 1 ? 10.0 : 100.0;
-            apply.accept(Math.round((min + fraction * (max - min)) * resolution) / resolution);
-            if (garage == null) pendingSave = 5; // Coalesce drag events, and flush on screen removal.
-        });
-        return slider;
+        HiOreHub.register(open);
+        HiOreScreenRegistry.register(new HiOreScreenRegistry.Entry(ID, new LiteralText("Mcoo Like Jagger"),
+                HiOreHub.LOGO, null, 110, () -> true, open));
     }
 
-    void buildCamera() {
-        boolean supported = road ? AerobaticsClient.groundAvailable() : FlightProvider.supportsCameraOffset();
-        var resets = new ArrayList<Runnable>(3);
-        label(tr("camera_title"), TypeRole.HEADING, LEFT, CAMERA_TOP + 13, 318);
-        button(tr("camera_reset"), 486, CAMERA_TOP + 10, 98, () -> {
-            resets.forEach(Runnable::run);
-            changed();
-        }).setEnabled(supported);
-        cameraSlider("camera_right", road ? settings.groundRight : settings.cameraRight, Settings.CAMERA_SIDE_LIMIT,
-                LEFT, v -> { if (road) settings.groundRight = v; else settings.cameraRight = v; }, resets, supported);
-        cameraSlider("camera_up", road ? settings.groundUp : settings.cameraUp, Settings.CAMERA_SIDE_LIMIT,
-                216, v -> { if (road) settings.groundUp = v; else settings.cameraUp = v; }, resets, supported);
-        cameraSlider("camera_distance", road ? settings.groundDistance : settings.cameraDistance, Settings.CAMERA_DISTANCE_LIMIT,
-                408, v -> { if (road) settings.groundDistance = v; else settings.cameraDistance = v; }, resets, supported);
-        if (!road) label(tr(supported ? "camera_hint" : "camera_unavailable"), TypeRole.LABEL, LEFT, CAMERA_TOP + 75, 560);
+    public static void open() { HiOreScreenRegistry.open(ID); }
+
+    @Override protected void init() {
+        if (editor != null) editor.cancel();
+        if (restoreFont == null) restoreFont = HiOreHub.useFont();
+        if (host != null && host.isMounted()) host.unmount();
+        // HiOre renders HD glyphs at a minimum of 1 physical pixel per design
+        // unit. Spend the outer margin first on small windows (e.g. 854 x 480).
+        int scale = OreGuiScale.scale();
+        int margin = Math.clamp(Math.min(OreGuiScale.width() * scale - WIDTH,
+                OreGuiScale.height() * scale - HEIGHT) / (2 * scale), 0, 12);
+        host = HiOreHost.mount(this, SceneBuilder.create(WIDTH, HEIGHT).theme(Panel.THEME)
+                .fitPolicy(FitPolicy.CONTAIN).maxFitScale(16).fitMargin(margin)
+                .padding(Space.NONE).gap(Space.NONE).build().withTransparentRoot());
+        layout = null;
+        rebuild();
+        if (garage == null) BindingEditor.bindInput(this, () -> editor);
     }
 
-    private void cameraSlider(String key, double setting, double limit, int x, DoubleConsumer update,
-                              List<Runnable> resets, boolean supported) {
-        slider(key, setting, 0, -limit, limit, "%+.1f", update, x, CAMERA_TOP + 39, 176, resets).setEnabled(supported);
+    private ComponentContext newContext() {
+        var source = new Fabric26TextSource();
+        var theme = Panel.THEME;
+        var metrics = new Fabric26TextMeasurer(source, theme);
+        return new ComponentContext(theme, source, (text, role, width) -> {
+            var m = metrics.measure(text, role, width > 2 ? width - 2 : width);
+            // HiOre measures at the integer GUI scale, but clips at the actual
+            // fractional fit scale. Leave a small inset on right-aligned text.
+            if (width > 0 || m.width() == 0) return m;
+            return new TextMetrics(m.width() + 2, m.height(), m.glyphHeight(), m.inkTop(), m.inkHeight(), m.lines());
+        },
+                new Fabric26Clipboard(), new Fabric26SoundBridge(), editor == null ? new Fabric26KeybindBridge() : editor.new BindingNames(),
+                new Fabric26TimeSource(), null).setResourceProvider(new Fabric26ResourceProvider(theme));
     }
 
-    void changed() {
-        pendingSave = 0;
-        if (road) settings.rememberCar();
-        AerobaticsClient.changed();
+    void rebuild() {
+        if (pendingSave > 0) changed();
+        if (editor != null) editor.cancel();
+        refreshStatus = () -> {};
+        if (garage == null && page == Page.GROUND) {
+            carId = currentCar();
+            settings.selectCar(carId);
+        }
+        editor = garage == null ? new BindingEditor(page) : null;
+        var context = newContext();
+        if (layout == null) host.scene().root().addChild(Panel.backdrop(context, WIDTH, HEIGHT));
+        Panel brand = new Panel(context, 136, 60);
+        Panel navigation = new Panel(context, 136, 204);
+        Panel links = new Panel(context, 136, 76);
+        Panel header = new Panel(context, 576, 44);
+        Panel tabs = new Panel(context, 576, 28);
+        Panel body = new Panel(context, 576, 298);
+        Panel footer = new Panel(context, 576, 26);
+        brand.put(new OreIcon(context, HiOreHub.LOGO, 38), 4, 9, 38, 38);
+        brand.label("Mcoo Like Jagger", TypeRole.BODY, 49, 15, 87);
+        brand.label("v" + VERSION, TypeRole.LABEL, 49, 32, 87);
+        brand.rule(4, 59, 128);
+        new NavItem(header, "close", "close", "", false, this::onClose, 548, 6, 28, 28);
+        if (garage != null) {
+            new GaragePage(this, garage).build(navigation, links, header, tabs, body, footer);
+        } else {
+            buildNavigation(navigation, links, header, tabs);
+            footer.rule(0, 0, 576);
+            saved = footer.label("", TypeRole.LABEL, 432, 6, 144, 1, TextAlign.END);
+            refreshSaved();
+            var hint = footer.note("", 0, 6, 421, 2);
+            switch (section) {
+                case CONTROL, AIDS -> {
+                    if (page == Page.GROUND) {
+                        refreshStatus = new GroundPage(this, settings).build(body, hint, section, carId);
+                    } else {
+                        refreshStatus = new FlightPage(this, settings).build(body, hint, page);
+                    }
+                }
+                case BINDINGS -> editor.build(body, hint);
+                case CAMERA -> new CameraPage(this, settings).build(body, hint, page);
+            }
+        }
+        var model = new ControlPanelAotScene()
+                .slot("brand", ctx -> brand).slot("navigation", ctx -> navigation)
+                .slot("spacer", ctx -> {
+                    var spacer = new Panel(ctx, 136, 0);
+                    spacer.style().flexGrow(1);
+                    return spacer;
+                }).slot("links", ctx -> links)
+                .slot("header", ctx -> header).slot("sections", ctx -> tabs)
+                .slot("content", ctx -> body).slot("footer", ctx -> footer).scene();
+        var root = host.scene().root();
+        host.scene().tree().clearFocus();
+        if (layout != null) root.removeChild(layout);
+        layout = model.withTransparentRoot().instantiate(context).root();
+        layout.style().width(WIDTH).height(HEIGHT).padding(new Insets(0, 0, 0, 0)).gap(0);
+        root.addChild(layout);
+        host.scene().layout(new Rect2f(0, 0, WIDTH, HEIGHT));
         refreshStatus.run();
     }
 
+    private void buildNavigation(Panel navigation, Panel links, Panel header, Panel tabs) {
+        navigation.label(tr("vehicles"), TypeRole.LABEL, 10, 5, 120);
+        for (Page target : Page.values()) {
+            new NavItem(navigation, target.key, target.key, tr(target.key + "_tab"), target == page, () -> {
+                if (target == page || editor.capturing() >= 0) return;
+                if (pendingSave > 0) changed();
+                page = target;
+                section = Section.CONTROL;
+                rebuild();
+            }, 0, 25 + target.ordinal() * 42, 136, 36);
+        }
+        links.rule(4, 0, 128);
+        new NavItem(links, "switch", "switch", tr("switch"), false, () -> host.openModSwitcher(ID),
+                0, 8, 136, 32);
+        new NavItem(links, "hub", "hub", tr("hub"), false, () -> {
+            var mc = Minecraft.getInstance();
+            HiOreModHubScreen.open(mc.level == null ? new TitleScreen() : null);
+        }, 0, 43, 136, 32);
+        header.label(tr(page.key + "_title"), TypeRole.TITLE, 0, 1, 350);
+        header.label(tr(page.key + "_intro"), TypeRole.LABEL, 0, 30, 362);
+        boolean enabled = switch (page) {
+            case FLIGHT -> settings.enabled;
+            case GROUND -> settings.groundEnabled;
+            case SHIP -> settings.spaceshipEnabled;
+            case HELI -> settings.heliEnabled;
+        };
+        // The visible page owns its toggle even when another vehicle is being piloted.
+        var mode = header.toggle(tr(page.key + "_mode"), 393, 10, 142, enabled, on -> {
+            switch (page) {
+                case FLIGHT -> settings.enabled = on;
+                case GROUND -> settings.groundEnabled = on;
+                case SHIP -> settings.spaceshipEnabled = on;
+                case HELI -> settings.heliEnabled = on;
+            }
+            changed();
+            if (page == Page.GROUND && section == Section.CONTROL) rebuild();
+        }, TextAlign.END);
+        mode.setEnabled(page != Page.GROUND || AerobaticsClient.groundAvailable());
+        tabs.rule(0, 27, 576);
+        int x = 0;
+        for (Section target : Section.values()) {
+            if (target == Section.AIDS && page != Page.GROUND) continue;
+            String label = target == Section.CONTROL && page == Page.GROUND ? "quick" : target.key;
+            var tab = new NavItem(tabs, target.key, null, tr(label), target == section, () -> {
+                if (target == section || editor.capturing() >= 0) return;
+                section = target;
+                rebuild();
+            }, x, 0, 0, 28);
+            x += Math.round(tab.style().width()) + 13;
+        }
+    }
+
+    void scheduleSave() { pendingSave = 5; }
+
+    void changed() {
+        pendingSave = 0;
+        if (page == Page.GROUND) settings.rememberCar();
+        AerobaticsClient.changed();
+        refreshSaved();
+        refreshStatus.run();
+    }
+
+    private void refreshSaved() {
+        boolean failed = AerobaticsClient.saveFailed();
+        saved.setColorOverride(failed ? ColorRole.TOAST_ERROR_ACCENT : ColorRole.TOAST_SUCCESS_ACCENT);
+        updateText(saved, failed ? Component.translatable("mcoo_like_jagger.state.save_failed").getString()
+                : tr(pendingSave > 0 ? "saving" : "autosave"));
+    }
+
     static void updateText(OreLabel label, String value) {
-        if (!value.equals(label.lines().getFirst())) label.setText(new LiteralText(value));
+        var lines = label.lines();
+        if (lines.size() == 1 && value.equals(lines.getFirst())) return;
+        if (lines.size() > 1 && (value.equals(String.join("", lines)) || value.equals(String.join(" ", lines)))) return;
+        label.setText(new LiteralText(value));
     }
 
     @Override public void tick() {
         super.tick();
-        if (garage!=null) return;
-        if (road && !java.util.Objects.equals(carId,currentCar())) {
-            if (pendingSave>0) changed();
-            Minecraft.getInstance().gui.setScreen(new AerobaticsScreen(Page.GROUND, roadPage, null));
+        if (garage != null) return;
+        if (page == Page.GROUND && !Objects.equals(carId, currentCar())) {
+            rebuild();
             return;
         }
-        if (pendingSave > 0 && --pendingSave == 0) changed();
+        if (pendingSave > 0) {
+            if (--pendingSave == 0) changed();
+            else refreshSaved();
+        }
         editor.tick();
         refreshStatus.run();
     }
 
+    @Override public void onClose() {
+        if (garage != null && HiOreScreenRegistry.open("flymetothemcoo:garage")) return;
+        Minecraft.getInstance().gui.setScreen(parent);
+    }
+
     @Override public void removed() {
-        if (garage==null && pendingSave > 0) changed();
-        editor.cancel();
+        if (pendingSave > 0) changed();
+        if (editor != null) editor.cancel();
+        if (restoreFont != null) {
+            restoreFont.run();
+            restoreFont = null;
+        }
         super.removed();
     }
 
     @Override public boolean isPauseScreen() { return false; }
 
     @Override public boolean shouldCloseOnEsc() {
-        return editor.capturing() < 0 && !(host.scene().tree().overlayManager().top()
+        return (editor == null || editor.capturing() < 0) && !(host.scene().tree().overlayManager().top()
                 instanceof OreModSwitcherDrawer drawer && drawer.isOpen());
     }
 
     static String tr(String key, Object... args) {
         return Component.translatable(UI + key, args).getString();
-    }
-
-    OreButton button(String text, int x, int y, int width, Runnable action) {
-        return put(new OreButton(context, ButtonVariant.SECONDARY, ControlSize.MD, new LiteralText(text), action),
-                x, y, width, 20);
-    }
-
-    OreLabel label(String text, TypeRole role, int x, int y, int width) {
-        return put(new OreLabel(context, new LiteralText(text), role, LabelOverflow.ELLIPSIS, width),
-                x, y, width, role.lineHeight());
-    }
-
-    <T extends OreWidget> T put(T widget, int x, int y, int width, int height) {
-        widget.style().position(LayoutStyle.Position.ABSOLUTE).left(x).top(y + contentOffset).width(width).height(height);
-        host.scene().root().addChild(widget);
-        return widget;
     }
 }

@@ -1,128 +1,101 @@
 package dev.mcoo.aerobatics.ui;
 
-import dev.hiore.components.ComponentContext;
-import dev.hiore.components.OreDivider;
 import dev.hiore.components.OreLabel;
-import dev.hiore.components.OreToggle;
-import dev.hiore.components.OreWidget;
-import dev.hiore.components.Orientation;
-import dev.hiore.components.platform.IRenderContext;
 import dev.hiore.theme.ColorRole;
 import dev.hiore.theme.TypeRole;
 import dev.mcoo.aerobatics.AerobaticsClient;
 import dev.mcoo.aerobatics.config.Settings;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.DoubleConsumer;
+import dev.mcoo.aerobatics.integration.FlyMeCapabilities;
+import net.minecraft.client.Minecraft;
+
 import static dev.mcoo.aerobatics.ui.AerobaticsScreen.*;
 
 final class FlightPage {
     private final AerobaticsScreen screen;
-    private final ComponentContext context;
     private final Settings settings;
-    private final List<Runnable> resetTuning = new ArrayList<>();
-    private OreToggle assist;
-    private OreLabel status, assistStatus;
+    private final Settings defaults = new Settings();
 
-    FlightPage(AerobaticsScreen screen, ComponentContext context, Settings settings) {
+    FlightPage(AerobaticsScreen screen, Settings settings) {
         this.screen = screen;
-        this.context = context;
         this.settings = settings;
     }
 
-    void build(Page page) {
-        switch (page) {
-            case FLIGHT -> buildSwitches();
-            case SHIP -> buildShip();
-            case HELI -> buildHeli();
-            case GROUND -> throw new IllegalArgumentException("Expected a flight page");
+    Runnable build(Panel body, OreLabel hint, Page page) {
+        var left = body.card(0, 0, 316, 298);
+        var tuning = new Tuning(screen, left, "tuning", "reset_tuning", 48);
+        if (page == Page.SHIP) return ship(body, left, hint, tuning);
+        new ResponsePlot(body.card(328, 88, 248, 210), false, () -> settings.stickCurve);
+        var helper = body.card(328, 0, 248, 76);
+        if (page == Page.HELI) {
+            tuning.add("heli_pitch", settings.heliPitch, defaults.heliPitch, .01, .5, "%.2f°/px", v -> settings.heliPitch = v);
+            tuning.add("heli_roll", settings.heliRoll, defaults.heliRoll, .01, .5, "%.2f°/px", v -> settings.heliRoll = v);
+            tuning.add("response", settings.heliResponse, defaults.heliResponse, .15, .85, "%.2f", v -> settings.heliResponse = v);
+            tuning.add("heli_step", settings.heliStep, defaults.heliStep, .005, .05, "%.3f", v -> settings.heliStep = v);
+            curve(tuning);
+            helper.heading("hover");
+            helper.note(tr("hover_hint", AerobaticsClient.controls().heli.hover.getTranslatedKeyMessage().getString(),
+                    AerobaticsClient.controls().heli.level.getTranslatedKeyMessage().getString()), 16, 38, 216, 3);
+            updateText(hint, tr("heli_mouse"));
+            return () -> {};
         }
-        screen.put(new OreDivider(context, Orientation.HORIZONTAL), LEFT, 116, 560, 2);
-        if (page == Page.FLIGHT) buildTuning();
-    }
-
-    private void buildHeli() {
-        screen.toggle("heli_mode",LEFT,38,settings.heliEnabled,v -> settings.heliEnabled=v);
-        screen.toggle("heli_hud",RIGHT,38,settings.heliHud,v -> settings.heliHud=v);
-        screen.label(tr("heli_pad"),TypeRole.BODY,LEFT,74,550);
-        screen.label(tr("heli_mouse"),TypeRole.BODY,LEFT,94,550);
-        screen.label(tr("tuning"),TypeRole.HEADING,LEFT,131,132);
-        slider("heli_pitch",settings.heliPitch,Settings.HELI_PITCH,.01,.5,"%.2f°/px",v -> settings.heliPitch=v);
-        slider("heli_roll",settings.heliRoll,Settings.HELI_ROLL,.01,.5,"%.2f°/px",v -> settings.heliRoll=v);
-        slider("response",settings.heliResponse,.44,.15,.85,"%.2f",v -> settings.heliResponse=v);
-        slider("heli_step",settings.heliStep,Settings.HELI_STEP,.005,.05,"%.3f",v -> settings.heliStep=v);
-        screen.button(tr("reset_tuning"),158,129,98,() -> {resetTuning.forEach(Runnable::run);screen.changed();});
-    }
-
-    private void buildShip() {
-        screen.toggle("star_mode",LEFT,28,settings.spaceshipEnabled,v -> settings.spaceshipEnabled=v);
-        screen.toggle("star_tether",RIGHT,28,settings.shipTether,v -> settings.shipTether=v);
-        screen.toggle("star_level",LEFT,57,settings.shipLevel,v -> settings.shipLevel=v);
-        screen.toggle("star_hud",RIGHT,57,settings.shipHud,v -> settings.shipHud=v);
-        screen.label(tr("tuning"), TypeRole.HEADING, LEFT, 131, 132);
-        slider("sensitivity", settings.shipSensitivity,.15,.01,1,"%.2f°/px", v -> settings.shipSensitivity=v);
-        slider("landing_height",settings.landingHeight,10,0,32,"%.0f",v -> settings.landingHeight=Math.round(v));
-        screen.button(tr("reset_tuning"),158,129,98,() -> { resetTuning.forEach(Runnable::run); screen.changed(); });
-        screen.toggle("star_bank",LEFT,86,settings.shipBank,v -> settings.shipBank=v);
-        screen.toggle("star_motion",RIGHT,86,settings.shipMotion,v -> settings.shipMotion=v);
-        screen.toggle("star_fov",LEFT,233,settings.shipFov,v -> settings.shipFov=v);
-        for (int i=0;i<5;i++) screen.label(tr("star_pad_"+i),TypeRole.BODY,LEFT,258+i*18,248);
-    }
-
-    private void buildSwitches() {
-        screen.label(tr("enabled"), TypeRole.HEADING, LEFT, 35, 510);
-        status = screen.label("", TypeRole.LABEL, LEFT, 53, 510);
-        OreToggle enabled = screen.put(new OreToggle(context), 552, 39, 32, 20);
-        enabled.setOn(AerobaticsClient.enabled());
-        enabled.setOnChanged(on -> {
-            AerobaticsClient.setEnabled(on);
-            screen.changed();
-        });
-        screen.label(tr("assist"), TypeRole.HEADING, LEFT, 73, 510);
-        assistStatus = screen.label("", TypeRole.LABEL, LEFT, 91, 510);
-        assist = screen.put(new OreToggle(context), 552, 77, 32, 20);
-        assist.setOn(settings.assist);
-        assist.setOnChanged(on -> {
+        tuning.add("sensitivity", settings.sensitivity, defaults.sensitivity, .01, 1, "%.2f°/px", v -> settings.sensitivity = v);
+        tuning.add("response", settings.response, defaults.response, .05, .30, "%.2f", v -> settings.response = v);
+        tuning.add("damping", settings.damping, defaults.damping, .10, .85, "%.2f", v -> settings.damping = v);
+        tuning.add("trim", settings.trim, defaults.trim, -15, 15, "%.1f°", v -> settings.trim = v);
+        curve(tuning);
+        var assist = helper.toggle(tr("assist"), 16, 10, 216, settings.assist, on -> {
             settings.assist = on;
             screen.changed();
         });
-        // OreToggle disables input but paints the same track in both states.
-        screen.put(new OreWidget(context) {
-            @Override public boolean contains(float x, float y) { return false; }
-            @Override public void renderForeground(IRenderContext ctx) {
-                if (!assist.isEnabled()) {
-                    int surface = context.theme().color(ColorRole.SURFACE_CARD);
-                    ctx.submitPixelRect(bounds(), 0x99000000 | (surface & 0x00ffffff));
-                }
-            }
-        }, 20, 69, 568, 37);
+        var explanation = helper.note("", 16, 39, 216, 3);
+        return () -> {
+            assist.setEnabled(settings.enabled);
+            updateText(explanation, tr(!settings.enabled ? "assist_off" : settings.assist ? "assist_help" : "manual_help"));
+            updateText(hint, initialPage() == Page.FLIGHT ? AerobaticsClient.status() : tr("hint"));
+        };
     }
 
-    private void buildTuning() {
-        screen.label(tr("tuning"), TypeRole.HEADING, LEFT, 131, 132);
-        resetTuning.clear();
-        Settings defaults = new Settings();
-        slider("sensitivity", settings.sensitivity, defaults.sensitivity, .01, 1, "%.2f°/px", v -> settings.sensitivity = v);
-        slider("response", settings.response, defaults.response, .05, .30, "%.2f", v -> settings.response = v);
-        slider("damping", settings.damping, defaults.damping, .10, .85, "%.2f", v -> settings.damping = v);
-        slider("trim", settings.trim, defaults.trim, -15, 15, "%.1f°", v -> settings.trim = v);
-        slider("stick_curve", settings.stickCurve, defaults.stickCurve, -1, 1, "%+.2f", v -> settings.stickCurve = v);
-        screen.button(tr("reset_tuning"), 158, 129, 98, () -> {
-            resetTuning.forEach(Runnable::run);
+    private void curve(Tuning tuning) {
+        tuning.add("stick_curve", settings.stickCurve, defaults.stickCurve, -1, 1, "%+.2f", v -> settings.stickCurve = v);
+    }
+
+    private Runnable ship(Panel body, Panel steering, OreLabel hint, Tuning tuning) {
+        tuning.add("sensitivity", settings.shipSensitivity, defaults.shipSensitivity, .01, 1, "%.2f°/px",
+                v -> settings.shipSensitivity = v);
+        tuning.add("landing_height", settings.landingHeight, defaults.landingHeight, 0, 32, "%.0f",
+                v -> settings.landingHeight = Math.round(v));
+        curve(tuning);
+        steering.rule(16, 194, 284);
+        steering.toggle(tr("star_tether"), 16, 205, 284, settings.shipTether, on -> {
+            settings.shipTether = on;
             screen.changed();
         });
-    }
-
-    private void slider(String title, double initial, double fallback, double min, double max,
-                        String format, DoubleConsumer update) {
-        screen.slider(title, initial, fallback, min, max, format, update,
-                LEFT, 158 + ROW * resetTuning.size(), 232, resetTuning);
-    }
-
-    void refreshStatus() {
-        if (assist == null) return;
-        assist.setEnabled(AerobaticsClient.enabled());
-        updateText(status, AerobaticsClient.status());
-        updateText(assistStatus, AerobaticsClient.assistStatus());
+        steering.toggle(tr("star_level"), 16, 235, 284, settings.shipLevel, on -> {
+            settings.shipLevel = on;
+            screen.changed();
+        });
+        steering.toggle(tr("star_bank"), 16, 265, 284, settings.shipBank, on -> {
+            settings.shipBank = on;
+            screen.changed();
+        });
+        var coast = body.card(328, 0, 248, 142);
+        coast.heading("coasting");
+        coast.label(tr("coast_keys", AerobaticsClient.controls().ship.coast.getTranslatedKeyMessage().getString()),
+                TypeRole.BODY, 16, 43, 216).setColorOverride(ColorRole.ACCENT_HIGHLIGHT);
+        coast.note(tr("coast_help"), 16, 68, 216, 3);
+        var availability = coast.note("", 16, 111, 216, 2);
+        var takeoff = body.card(328, 154, 248, 144);
+        takeoff.heading("launch_landing");
+        takeoff.note(tr("launch_help"), 16, 45, 216, 3);
+        takeoff.rule(16, 81, 216);
+        takeoff.note(tr("landing_help"), 16, 96, 216, 3);
+        updateText(hint, tr("ship_camera_hint"));
+        return () -> {
+            boolean connected = Minecraft.getInstance().level != null;
+            boolean supported = connected && FlyMeCapabilities.coastAvailable();
+            availability.setColorOverride(!connected ? ColorRole.TEXT_SECONDARY :
+                    supported ? ColorRole.TOAST_SUCCESS_ACCENT : ColorRole.TOAST_WARNING_ACCENT);
+            updateText(availability, tr(!connected ? "coast_wait" : supported ? "coast_ready" : "coast_unavailable"));
+        };
     }
 }

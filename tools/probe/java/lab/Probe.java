@@ -20,6 +20,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 public final class Probe implements ClientModInitializer {
     public static boolean focus = true;
     private static final String PROFILE = System.getProperty("lab.profile","helicopter");
+    public static boolean withholdPose;
     private int ticks, ready;
     private boolean started, entered, finished;
 
@@ -48,8 +49,15 @@ public final class Probe implements ClientModInitializer {
             if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.DisconnectedScreen) {
                 throw new IllegalStateException("disconnected during " + PROFILE);
             }
+            if (PROFILE.equals("hub") && !started && HubCheck.beforeWorld(mc)) return;
             if (!started && mc.gui.screen() instanceof TitleScreen && mc.gui.overlay()==null) {
                 started = true;
+                int distance = Integer.getInteger("lab.distance", 0);
+                if (distance > 0) {
+                    mc.options.graphicsPreset().set(net.minecraft.client.GraphicsPreset.CUSTOM);
+                    mc.options.renderDistance().set(distance);
+                    mc.options.simulationDistance().set(Integer.getInteger("lab.simulation", 5));
+                }
                 if (PROFILE.equals("legacy_guest") || PROFILE.equals("baseline_guest")) {
                     LegacyCheck.connect(mc);
                     return;
@@ -65,6 +73,11 @@ public final class Probe implements ClientModInitializer {
             if (!entered && mc.player != null && mc.level != null && mc.gui.screen()==null && mc.gui.overlay()==null) {
                 entered = true;
                 System.out.println("[LAB] world loaded, virtual focus=" + mc.isWindowActive());
+                int view = mc.options.renderDistance().get(), simulation = mc.options.simulationDistance().get();
+                System.out.println("[LAB] actual view=" + view + " simulation=" + simulation);
+                int requested = Integer.getInteger("lab.distance", 0);
+                if (requested > 0 && (view != requested || simulation != Integer.getInteger("lab.simulation", 5)))
+                    throw new AssertionError("graphics preset overrode the lab distances");
                 mc.mouseHandler.grabMouse();
             }
             if (!entered || mc.player==null) return;
@@ -72,7 +85,10 @@ public final class Probe implements ClientModInitializer {
             int warmup = PROFILE.startsWith("legacy_") || PROFILE.startsWith("baseline_") ? 20 : 120;
             if (++ready < warmup) return;
             int t = ready - warmup;
-            if (PROFILE.equals("reticle")) {
+            if (Boolean.getBoolean("lab.timing")) TelemetryTrace.sample(mc, t);
+            if (PROFILE.equals("hub")) {
+                if (HubCheck.step(mc,t)) stop(mc);
+            } else if (PROFILE.equals("reticle")) {
                 if (ShipCheck.reticle(mc,t)) stop(mc);
             } else if (PROFILE.equals("legacy_host") || PROFILE.equals("baseline_host")) {
                 if (LegacyCheck.host(mc,t)) stop(mc);
@@ -142,30 +158,25 @@ public final class Probe implements ClientModInitializer {
                     mc.resizeGui();
                 }
                 if (t==3) AerobaticsScreen.open();
-                if (t==10) {
-                    var page = AerobaticsScreen.class.getDeclaredMethod("switchPage", int.class);
-                    page.setAccessible(true);
-                    page.invoke(mc.gui.screen(), 2);
+                if (t==10) HubCheck.nav(mc.gui.screen(),"ship");
+                if (t==25 || t==45 || t==64) HubCheck.shot(mc,"ship"+t);
+                if (t==31 || t==49) {
+                    var toggles = HubCheck.widgets(mc.gui.screen(),dev.hiore.components.OreToggle.class);
+                    if (toggles.size()!=4) throw new AssertionError("missing ship switches");
+                    for (var button : toggles.subList(1,4)) GarageCheck.click(button,.5f);
+                    HubCheck.nav(mc.gui.screen(),t==31 ? "camera" : "input");
                 }
-                if (t==25 || t==40) shot(mc);
-                if (t==31) {
-                    var field = AerobaticsScreen.class.getDeclaredField("host");
-                    field.setAccessible(true);
-                    var host = (dev.hiore.adapter262.HiOreHost)field.get(mc.gui.screen());
-                    var toggles = host.scene().root().children().stream().filter(dev.hiore.components.OreToggle.class::isInstance)
-                            .map(dev.hiore.components.OreToggle.class::cast).toList();
-                    if (toggles.size()!=7) throw new AssertionError("seven ship switches");
-                    for (var button : toggles.subList(1,7)) {
-                        float x=button.bounds().x()+8,y=button.bounds().y()+8;
-                        button.pointerDown(x,y);button.pointerUp(x,y);
-                    }
+                if(t==60) {
                     var cfg=dev.mcoo.aerobatics.config.Settings.load(Path.of("config/mcoo_like_jagger.json"));
-                    if (cfg.shipBank || cfg.shipMotion || cfg.shipFov || cfg.shipTether || cfg.shipLevel || cfg.shipHud || !cfg.spaceshipEnabled) throw new AssertionError("ship switches");
+                    if (cfg.shipBank || cfg.shipMotion || cfg.shipFov || cfg.shipTether || cfg.shipLevel || cfg.shipHud || !cfg.spaceshipEnabled)
+                        throw new AssertionError("ship switches");
+                    if (HubCheck.widgets(mc.gui.screen(),dev.hiore.components.OreKeybind.class).size()!=9)
+                        throw new AssertionError("ship key count");
                     System.out.println("[LAB] ship switches persisted");
                 }
-                if(t>48) stop(mc);
-            } else if (PROFILE.equals("ship_coast") || PROFILE.equals("ship_fallback")) {
-                if (ShipCheck.coast(mc,t,PROFILE.equals("ship_coast"))) stop(mc);
+                if(t>72) stop(mc);
+            } else if (PROFILE.equals("ship_coast") || PROFILE.equals("ship_fallback") || PROFILE.startsWith("ship_gap")) {
+                if (ShipCheck.coast(mc, t, PROFILE)) stop(mc);
             } else if (PROFILE.equals("starship")) {
                 if (ShipCheck.step(mc,t)) stop(mc);
             } else if (PROFILE.equals("droplet_pad")) {
@@ -200,8 +211,8 @@ public final class Probe implements ClientModInitializer {
                 if (BodyFlightCheck.helicopterAxes(mc,t)) stop(mc);
             } else if (PROFILE.equals("bank_look")) {
                 if (BodyFlightCheck.bankLook(mc,t)) stop(mc);
-            } else if (PROFILE.equals("plane_feel")) {
-                if (BodyFlightCheck.planeFeel(mc,t)) stop(mc);
+            } else if (PROFILE.equals("plane_feel") || PROFILE.equals("plane_cruise")) {
+                if (BodyFlightCheck.planeFeel(mc, t, PROFILE.equals("plane_cruise"))) stop(mc);
             } else if (PROFILE.equals("cockpit_snap")) {
                 if (BodyFlightCheck.cockpitSnap(mc,t)) stop(mc);
             } else if (PROFILE.equals("key_priority")) {
@@ -212,6 +223,7 @@ public final class Probe implements ClientModInitializer {
                 if (ui(mc,t)) stop(mc);
             } else if (FlightScenario.step(mc,t)) stop(mc);
         } catch (Throwable x) {
+            TelemetryTrace.report();
             System.out.println("[LAB] FAILED " + x);
             x.printStackTrace();
             finished = true;
@@ -220,6 +232,7 @@ public final class Probe implements ClientModInitializer {
     }
     private void stop(Minecraft mc) {
         finished = true;
+        TelemetryTrace.report();
         System.out.println("[LAB] complete " + PROFILE);
         mc.stop();
     }
@@ -239,10 +252,10 @@ public final class Probe implements ClientModInitializer {
             System.out.println("[LAB] settings " + t + " " + AerobaticsClient.status());
             shot(mc);
         }
+        if (t==66) HubCheck.nav(mc.gui.screen(),"input");
         if (t==70) {
             var screen = mc.gui.screen();
-            var host = (dev.hiore.adapter262.HiOreHost) GarageCheck.field(screen, "host");
-            var all = host.scene().root().children().stream().filter(dev.hiore.components.OreKeybind.class::isInstance)
+            var all = HubCheck.widgets(screen,dev.hiore.components.OreKeybind.class)
                     .toArray(dev.hiore.components.OreKeybind[]::new);
             if (all.length != 10 || java.util.Arrays.stream(all).anyMatch(k -> k.isConflict())) {
                 throw new AssertionError("default fields");
@@ -296,29 +309,18 @@ public final class Probe implements ClientModInitializer {
         return t>=120;
     }
 
-    private static void checkSliders(AerobaticsScreen screen) throws ReflectiveOperationException {
-        var hostField = AerobaticsScreen.class.getDeclaredField("host");
-        hostField.setAccessible(true);
-        var host = (dev.hiore.adapter262.HiOreHost) hostField.get(screen);
-        var sliders = host.scene().root().children().stream()
-                .filter(dev.hiore.components.OreSlider.class::isInstance)
-                .map(dev.hiore.components.OreSlider.class::cast).toList();
-        if (sliders.size() != 8) throw new AssertionError("expected five tuning and three camera sliders");
-        var curve = sliders.get(4);
-        var curveBounds = curve.bounds();
-        float curveX = curveBounds.x() + .75f * curveBounds.width();
-        float curveY = curveBounds.y() + .5f * curveBounds.height();
-        if (!curve.pointerDown(curveX, curveY)) throw new AssertionError("stick curve slider unavailable");
-        curve.pointerUp(curveX, curveY);
+    private static void checkSliders(AerobaticsScreen screen) throws Exception {
+        HubCheck.nav(screen,"control");
+        var sliders = HubCheck.widgets(screen,dev.hiore.components.OreSlider.class);
+        if (sliders.size()!=5) throw new AssertionError("five flight sliders");
+        GarageCheck.click(sliders.get(4),.75f);
+        HubCheck.nav(screen,"camera");
+        sliders = HubCheck.widgets(screen,dev.hiore.components.OreSlider.class);
+        if (sliders.size()!=3) throw new AssertionError("three camera sliders");
         boolean supported = dev.mcoo.aerobatics.integration.FlightProvider.supportsCameraOffset();
-        for (var slider : sliders.subList(5, 8)) {
-            var bounds = slider.bounds();
-            float x = bounds.x() + .75f * bounds.width();
-            float y = bounds.y() + .5f * bounds.height();
-            if (slider.isEnabled() != supported || slider.pointerDown(x, y) != supported) {
-                throw new AssertionError("camera slider availability");
-            }
-            if (supported) slider.pointerUp(x, y);
+        for (var slider : sliders) {
+            if (slider.isEnabled()!=supported) throw new AssertionError("camera slider availability");
+            if (supported) GarageCheck.click(slider,.75f);
         }
         System.out.println("[LAB] PASS three camera sliders supported=" + supported);
     }

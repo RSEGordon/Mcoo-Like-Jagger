@@ -60,6 +60,11 @@ public final class ShipPilot {
         kick = 0;
         accelerating = boosting = false;
     }
+
+    /** Called once, after reacquiring the same ship on a fresh sample. */
+    public void restoreForwardCruise(float target) {
+        if (blockedDirection == 0 && cruise == 0 && target > 0 && target <= 1) cruise = target;
+    }
     private float kick;
     public float cameraKick() { return kick; }
 

@@ -9,7 +9,7 @@ import dev.mcoo.aerobatics.input.VehicleBindings;
 import net.minecraft.client.Minecraft;
 
 final class AircraftControls {
-    private final FlightController controller = new FlightController();
+    private final FlightController controller = new FlightController(FlyMeCapabilities::aeroAvailable);
     private final PilotAxes pilotAxes = new PilotAxes();
     private final VehicleBindings.Flight keys;
     private final Settings settings;

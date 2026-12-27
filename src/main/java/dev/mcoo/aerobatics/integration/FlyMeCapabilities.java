@@ -66,20 +66,29 @@ public final class FlyMeCapabilities {
     static final MethodHandle SPACESHIP_AXES = findExtendedInput("setSpaceshipAxes", 6);
     static final boolean SHIP_CAMERA = findCameraMethod("setShipLook",float.class,float.class) != null;
     private static final MethodHandle COAST = findExtendedInput("coastSpaceship", 0);
-    private static final MethodHandle COAST_AVAILABLE = coastQuery();
+    private static final MethodHandle COAST_AVAILABLE = channelQuery("shipCoastAvailable");
+    private static final MethodHandle AERO_AVAILABLE = channelQuery("aeroAvailable");
 
-    private static MethodHandle coastQuery() {
+    private static MethodHandle channelQuery(String name) {
         try {
-            return MethodHandles.publicLookup().findStatic(FlyMeApi.class,"shipCoastAvailable",
+            return MethodHandles.publicLookup().findStatic(FlyMeApi.class, name,
                     MethodType.methodType(boolean.class));
         } catch (NoSuchMethodException | IllegalAccessException ignored) {
             return null;
         }
     }
 
-    static boolean coastAvailable() {
-        if (COAST == null || COAST_AVAILABLE == null) return false;
-        try { return (boolean) COAST_AVAILABLE.invokeExact(); }
+    public static boolean coastAvailable() {
+        return COAST != null && connected(COAST_AVAILABLE);
+    }
+
+    public static boolean aeroAvailable() {
+        return connected(AERO_AVAILABLE);
+    }
+
+    private static boolean connected(MethodHandle query) {
+        if (query == null) return false;
+        try { return (boolean) query.invokeExact(); }
         catch (Throwable e) { throw new IllegalStateException(e); }
     }
 

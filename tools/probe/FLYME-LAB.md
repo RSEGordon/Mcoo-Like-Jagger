@@ -1,4 +1,34 @@
-# Jagger 3.1 地面实验 · FlyMe 26.70.137
+# Jagger 客户端实验
+
+## 3.1.12 · HiOre 2.0 与 FlyMe 26.80.155
+
+按 [README](../../README.md#开发与测试) 准备依赖、测试资源和 Vue 编译器，先用 JDK 25 构建。以下命令在项目根目录执行，路径按本地依赖目录调整。只读入指定的 JAR 和样例包。每个场景在 `.sandbox/runs` 中独立启动一个隐藏的 26.2 客户端，不接入日常存档。请串行运行，避免多个集成服争用 CPU 造成遥测过期。
+
+运行前另备 `.sandbox/deps/fabric-api-0.161.0+26.2.jar`，也可以用 `LAB_FABRIC_API_JAR` 指向兼容的新版，例如 0.161.2。手柄实验还需要在 `.sandbox/fa` 放好 YACL 和 MixinExtras 0.5.5。FlyMe 客户端与样例合集取自 [26.80.155 发布页](https://github.com/McooServers/FlyMetotheMcoo/releases/tag/v26.80.155%2B26.2)。
+
+```powershell
+$env:GRADLE_USER_HOME = (Resolve-Path '.sandbox/gradle').Path
+.\gradlew.bat --offline --max-workers 2 build
+.\tools\probe\compile.ps1
+$env:LAB_HIORE = (Resolve-Path '.sandbox/deps/hiore2.0-26.70.98+26.2.jar').Path
+$env:LAB_FLY = (Resolve-Path '.sandbox/hiore2/mods/flymetothemcoo-26.80.155+26.2.jar').Path
+$env:LAB_PACKS = (Resolve-Path '.sandbox/hiore2/public-example-packs.zip').Path
+$env:LAB_PUBLIC_DROPLET = '1'
+$env:LAB_TIMING = '1'
+$env:LAB_SIZE = '1280x720'
+python -X utf8 tools/probe/run.py hub ui ship_ui workshop workshop_awd
+python -X utf8 tools/probe/run.py ship_coast ship_gap ship_gap_hold ship_gap_cancel ship_gap_timeout ship_gap_menu
+python -X utf8 tools/probe/run.py plane_cruise plane_feel body_loop heli_rescue starship
+python -X utf8 tools/probe/run.py droplet_pad plane_pad road_pad wheel_assists spin_tcs
+```
+
+- `hub` 从标题页和游戏内 H 进入。检查三种主题的 SVG、透明图层、完整两行简介、搜索、收藏、页面点击和退出后的字体恢复。设置 `LAB_CLAIR` 后还会载入指定的 Clair de Mcoo，检查图标不会串到其他卡片。用 `LAB_LANG=en_us`、`LAB_SIZE=854x480` 复测小窗口。截图在各次运行的 `screenshots` 中，名称顺序见日志里的 `[LAB] screenshot`。
+- `ship_coast` 使用真实遥测。确认就座后才开始计时，巡航速度超过 44 m/s 后再掉头，期间任何非预期的空姿态都会中止测试。另将 `LAB_FLY` 指向 26.76.152 跑 `ship_fallback`，验证旧版仍可正常驾驶。
+- 只有 `ship_gap*` 用探针在本地模拟遥测过期，同时隐藏姿态和操控能力。单独检查松键后断两刻、按住时断两刻、期间制动、断九刻、期间开菜单。检查空窗期立即放权、恢复后重新取样，以及取消时不恢复油门。这个注入只打包进 `aero_lab.jar`。
+- `plane_cruise` 保留普通机翼，测跑道起飞、俯仰边界和侧倾回正。新版气动模型下 `plane_feel` 和 `body_loop` 使用 FlyMe 的 AEROBATIC 模板，后者的测试机将引擎速度设为 0.07 以保持回环顶部的空速。更改仅写入当次存档的测试包。
+- `LAB_PACKS` 指向包含水滴和野马 65 子压缩包的 FlyMe 官方样例合集。手柄场景使用隔离的 Controlify 模拟输入。`LAB_DISTANCE` 和 `LAB_SIMULATION_DISTANCE` 默认分别为 4 和 5。26.2 新实例可能按画质预设重新设置距离，探针会切到自定义画质并在进入世界后校验实际值。设置 16 和 12 可复测原来的高视距场景。开启 `LAB_TIMING` 后，`client.log` 记录遥测年龄和两侧 tick 差，`timing.log` 记录 JVM 暂停。
+
+验收时核对启动依赖、`GLFW_VISIBLE=0`、`[LAB] world loaded, virtual focus=true`、目标场景的 `[LAB] complete`、无 `[LAB] FAILED` 和退出码 0。旧版实验可在新的 PowerShell 会话中运行，避免 `LAB_FLY` 覆盖历史场景的版本选择。
 
 ## 26.76.151 满舵失控与横摆惯性
 

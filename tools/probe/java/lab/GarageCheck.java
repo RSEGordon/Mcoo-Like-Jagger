@@ -12,13 +12,11 @@ final class GarageCheck {
         return (WorkshopDraft)field(field(screen,"garage"),"workshop");
     }
     private static void tab(Object screen, int index) throws Exception {
-        var host = (HiOreHost)field(screen,"host");
-        click(host.scene().root().children().stream().filter(OreTabs.class::isInstance).findFirst().orElseThrow(),
-                (index+.5f)/4);
+        HubCheck.nav(screen, "workshop_" + WorkshopDraft.Page.values()[index]);
     }
     private static void workshopButton(Object screen, int index) throws Exception {
         var host = (HiOreHost)field(screen,"host");
-        click(host.scene().root().children().stream().filter(OreButton.class::isInstance).toList().get(index),.5f);
+        click(HubCheck.descendants(host.scene().root()).filter(OreButton.class::isInstance).toList().get(index),.5f);
     }
     private static float[] expected;
     private static double expectedSplit;
@@ -38,7 +36,7 @@ final class GarageCheck {
         if (t == 68 || t == 158 || t == 218) {
             var draft = (dev.mcoo.aerobatics.config.Settings)field(screen, "settings");
             var host = (HiOreHost)field(screen,"host");
-            var sliders = host.scene().root().children().stream().filter(OreSlider.class::isInstance).toList();
+            var sliders = HubCheck.descendants(host.scene().root()).filter(OreSlider.class::isInstance).toList();
             if (sliders.size() != (awd ? 8 : 7)) throw new AssertionError("wrong drivetrain");
             if (t == 68) {
                 if (awd) {
@@ -72,7 +70,7 @@ final class GarageCheck {
         if (t == 78) workshopButton(screen,2);
         if (t == 81) {
             var host = (HiOreHost)field(screen,"host");
-            var slider = host.scene().root().children().stream().filter(OreSlider.class::isInstance).findFirst().orElseThrow();
+            var slider = HubCheck.descendants(host.scene().root()).filter(OreSlider.class::isInstance).findFirst().orElseThrow();
             click(slider,.62f);
             if (advanced(screen).get(Axis.TIRE_FRONT) <= 0) throw new AssertionError("front pressure edit");
         }
@@ -84,7 +82,7 @@ final class GarageCheck {
             if (advanced(screen).changes() != 21) throw new AssertionError("expected all advanced axes");
             expected = advanced(screen).snapshot();
             var host = (HiOreHost)field(screen,"host");
-            click(host.scene().root().children().stream().filter(OreButton.class::isInstance).toList().getLast(),.5f);
+            click(HubCheck.descendants(host.scene().root()).filter(OreButton.class::isInstance).toList().getLast(),.5f);
         }
         if (t == 165 || t == 173) workshopButton(screen,1);
         if (t == 169) {
@@ -116,7 +114,7 @@ final class GarageCheck {
         if(t==68 || t==126) {
             var draft=(dev.mcoo.aerobatics.config.Settings)field(screen,"settings");
             var host=(HiOreHost)field(screen,"host");
-            var sliders=host.scene().root().children().stream().filter(OreSlider.class::isInstance).toList();
+            var sliders=HubCheck.descendants(host.scene().root()).filter(OreSlider.class::isInstance).toList();
             if(sliders.size()!=8) throw new AssertionError("expected AWD");
             if(t==68) {
                 if(draft.groundGear!=0) throw new AssertionError("local override leaked");
@@ -133,7 +131,7 @@ final class GarageCheck {
         if(t==72 || t==188) Probe.shot(mc);
         if(t==78) {
             var host=(HiOreHost)field(screen,"host");
-            click(host.scene().root().children().stream().filter(OreButton.class::isInstance).toList().getLast(),.5f);
+            click(HubCheck.descendants(host.scene().root()).filter(OreButton.class::isInstance).toList().getLast(),.5f);
         }
         if(t==190 && field(screen,"tuningModal")==null) throw new AssertionError("missing native modal");
         return t>=195;
@@ -192,7 +190,7 @@ final class GarageCheck {
         }
         if(t==68 || t==116) {
             var host=(HiOreHost)field(screen,"host");
-            var sliders=host.scene().root().children().stream().filter(OreSlider.class::isInstance).map(OreSlider.class::cast).toList();
+            var sliders=HubCheck.descendants(host.scene().root()).filter(OreSlider.class::isInstance).map(OreSlider.class::cast).toList();
             if(sliders.size()!=8) throw new AssertionError("sliders "+sliders.size());
             click(sliders.get(0),.85f);
             click(sliders.get(4),t==68?.75f:.1f);
@@ -201,7 +199,7 @@ final class GarageCheck {
         if(t==72) Probe.shot(mc);
         if(t==77) {
             var host=(HiOreHost)field(screen,"host");
-            click((OreWidget)host.scene().root().children().stream().filter(OreButton.class::isInstance).toList().getLast(),.5f);
+            click((OreWidget)HubCheck.descendants(host.scene().root()).filter(OreButton.class::isInstance).toList().getLast(),.5f);
         }
         if(t==120) screen.onClose();
         if(t==102 || t==146) {

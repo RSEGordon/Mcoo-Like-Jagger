@@ -12,7 +12,9 @@ import net.minecraft.world.level.block.Blocks;
 
 /** Driver's-eye samples from a real integrated server. Inputs take effect after the sample. */
 final class GripReplay {
-    private static final int TURN = 225;
+    private static int turnTick = -1;
+    private static long lastFrame = -1;
+    private static int lastFrameTick, stoppedTick = -1;
     private static final StringBuilder log = new StringBuilder(90000).append(
             "tick,wheel_tick,x,z,yaw,kmh,forward_mps,slip_deg,steer_deg,wheel_deg,ground,reverse,spin,abs,tcs,gas_key,foot_key,s_key,right_key,hand_key,tcs_enabled,fl,fr,rl,rr,lock_bits,contact_bits,left_key,drive_bits,yaw_rate,frame_spin,vx,vz,rpm,gear,redline\n");
     private static boolean backward, sawSpin;
@@ -42,21 +44,61 @@ final class GripReplay {
         if (t == 64) conn.sendCommand("fill -176 -61 -16 -81 -61 239 minecraft:gray_concrete");
         if (t == 75) conn.sendCommand("flymetothemcoo proxy def ford_mustang_65:mustang_65");
         if (t < 120) return false;
-        int k = t - TURN;
         var pose = FlyMeApi.currentVehicleAttitude().orElseThrow();
         var g = FlyMeApi.currentGroundStatus().orElseThrow();
-        var frame = FlyMeApi.getGroundWheelTelemetry(mc.player.getVehicle().getId(),1).orElseThrow();
+        // Match the test entry speed, even when different versions of the pack
+        // accelerate at different rates. Do not start an under-speed run.
+        if (turnTick < 0 && t >= 225 && g.forwardSpeedMps() >= 27) {
+            turnTick = t;
+            System.out.println("[LAB] turn t=" + t + " speed=" + g.forwardSpeedMps() + " z=" + pose.z());
+        }
+        if (turnTick < 0 && (t >= 380 || pose.z() > 193)) {
+            Files.writeString(Path.of("partial.csv"),log);
+            throw new AssertionError("slow entry at t=" + t + " v=" + g.forwardSpeedMps() + " z=" + pose.z());
+        }
+        int k = turnTick < 0 ? -1 : t - turnTick;
+        var frame = FlyMeApi.getGroundWheelTelemetry(mc.player.getVehicle().getId(),1).orElse(null);
+        var state = GroundProvider.telemetry();
+        // FlyMe 155 publishes wheel frames in DRIFT/SPIN only. A stationary
+        // Mustang stays in GRIP until the original t=120 throttle actually moves it.
+        if (yawRate == null && t < 132 && (frame == null || state.serverSpin() == null)) {
+            AerobaticsClient.controls().ground.drive.setDown(true);
+            return false;
+        }
+        if (frame != null && frame.physicsTick() != lastFrame) {
+            lastFrame = frame.physicsTick();
+            lastFrameTick = t;
+        }
+        // The server stops sending wheel data after the vehicle stops. Require
+        // authoritative recovery *before* the channel goes idle and keep watching
+        // the actual vehicle and assist flags for the rest of the braking test.
+        if (frame == null && mode.equals("spin_brake") && recovery > ACTION
+                && Math.abs(g.forwardSpeedMps()) < .1 && !g.reversing() && state.interventions() == 0) {
+            if (stoppedTick == -1) {
+                stoppedTick = k;
+                System.out.println("[LAB] stopped, wheel channel idle k=" + k);
+            }
+            if (k < 230) return false;
+            saveSamples();
+            validateSpin(mode, g.forwardSpeedMps(), false, 0);
+            return true;
+        }
+        if (frame == null || state.serverSpin() == null) {
+            Files.writeString(Path.of("partial.csv"),log);
+            throw new AssertionError("missing wheel data t=" + t + " k=" + k + " speed=" + g.forwardSpeedMps()
+                    + " age=" + (t-lastFrameTick) + " last=" + lastFrame + " raw=" + (frame!=null)
+                    + " spin=" + state.serverSpin() + " interventions=" + state.interventions());
+        }
         if (yawRate == null) {
+            System.out.println("[LAB] first wheel frame t=" + t + " speed=" + g.forwardSpeedMps());
             yawRate = frame.getClass().getMethod("yawRateDegPerSec");
             spinning = frame.getClass().getMethod("spinning");
         }
-        var state = GroundProvider.telemetry();
-        if (!AerobaticsClient.driving() || !pose.instanceId().equals(g.instanceId()) || state.serverSpin()==null
+        if (!AerobaticsClient.driving() || !pose.instanceId().equals(g.instanceId())
                 || !mc.level.getBlockState(BlockPos.containing(pose.x(), -61, pose.z())).is(Blocks.CONCRETE.gray())) {
             Files.writeString(Path.of("partial.csv"),log);
             throw new AssertionError("missing control, telemetry or concrete at " + k + " position " + pose.x()+","+pose.z());
         }
-        if (k==0 && g.forwardSpeedMps()<27) throw new AssertionError("slow entry");
         if (g.reversing() || g.launchCharge()>.01) throw new AssertionError("reverse or launch at " + k);
         if (spin && k>5 && g.forwardSpeedMps() < -1) backward = true;
         sawSpin |= state.serverSpin();
@@ -82,7 +124,7 @@ final class GripReplay {
         keys.steerLeft.setDown(left);
         keys.drive.setDown(gas); keys.steerRight.setDown(right); keys.reverse.setDown(s);
         keys.footbrake.setDown(foot); keys.handbrake.setDown(hand);
-        log.append(k).append(',').append(frame.physicsTick()).append(',').append(pose.x()).append(',').append(pose.z())
+        log.append(t).append(',').append(frame.physicsTick()).append(',').append(pose.x()).append(',').append(pose.z())
             .append(',').append(pose.yaw()).append(',').append(Math.hypot(pose.velocityX(),pose.velocityZ())*72)
             .append(',').append(g.forwardSpeedMps()).append(',').append(g.driftAngleDeg()).append(',').append(g.wheelSteerDeg())
             .append(',').append(g.wheelSpinDeg()).append(',').append(g.onGround()?1:0).append(',').append(g.reversing()?1:0)
@@ -122,7 +164,7 @@ final class GripReplay {
             if (k>ACTION && (state.interventions()&2)!=0) tcsTicks++;
         }
         if (k < (spin ? 230 : 30)) return false;
-        Files.writeString(Path.of("grip.csv"),log);
+        saveSamples();
         if (mode.equals("spin_power")) {
             // Stock Mustang on dry concrete settles into a powered turn without a flick.
             if (backward || sawSpin || g.forwardSpeedMps()<20) throw new AssertionError("unstable power turn");
@@ -133,21 +175,37 @@ final class GripReplay {
             if (peak < .2 || !state.serverSpin()) throw new AssertionError("lost sustained wheelspin");
             return true;
         }
-        if (test && !mode.equals("spin_reference")) {
-            double side=-(lastX-actionX)*Math.cos(Math.toRadians(actionYaw))-(lastZ-actionZ)*Math.sin(Math.toRadians(actionYaw));
-            System.out.println("[LAB] "+mode+" crossing="+crossing+" projection="+distance+" slipTicks="+slipTicks
-                    +" recovered="+recovery+" speedAtRecovery="+recoverySpeed+" tcs="+tcsTicks+" yaw="+turn+" side="+side+" v="+g.forwardSpeedMps());
-            if (crossing<0 || distance<2 || slipTicks<12) throw new AssertionError("missing powered motion under slip");
-            if (mode.equals("spin_hold") || mode.equals("spin_tcs")) {
-                if (recovery<0 || recoverySpeed<=.5 || mode.equals("spin_tcs") && tcsTicks==0)
-                    throw new AssertionError("no rolling recovery");
-            } else if (mode.equals("spin_brake")) {
-                if (state.serverSpin() || Math.abs(g.forwardSpeedMps())>.2) throw new AssertionError("failed to brake");
-            } else if (mode.equals("spin_left") || mode.equals("spin_right")) {
-                int sign=mode.equals("spin_left") ? -1 : 1;
-                if (turn*sign<4 || side*sign<.2) throw new AssertionError("steering had no effect on path");
-            } else if (g.forwardSpeedMps()<2 || !state.serverSpin() || peak<.2) throw new AssertionError("lost power or slip");
-        }
+        if (test && !mode.equals("spin_reference")) validateSpin(mode, g.forwardSpeedMps(), state.serverSpin(), peak);
         return true;
+    }
+
+    private static void saveSamples() throws java.io.IOException {
+        // Keep the original relative time axis when the run-up takes longer.
+        var csv = new StringBuilder();
+        for (String row : log.toString().split("\n")) {
+            if (Character.isDigit(row.charAt(0))) {
+                int comma = row.indexOf(',');
+                csv.append(Integer.parseInt(row.substring(0, comma)) - turnTick).append(row.substring(comma));
+            } else csv.append(row);
+            csv.append('\n');
+        }
+        Files.writeString(Path.of("grip.csv"),csv);
+    }
+
+    private static void validateSpin(String mode, double speed, boolean serverSpin, float peak) {
+        if (!backward || !sawSpin) throw new AssertionError("missing spin");
+        double side=-(lastX-actionX)*Math.cos(Math.toRadians(actionYaw))-(lastZ-actionZ)*Math.sin(Math.toRadians(actionYaw));
+        System.out.println("[LAB] "+mode+" crossing="+crossing+" projection="+distance+" slipTicks="+slipTicks
+                +" recovered="+recovery+" speedAtRecovery="+recoverySpeed+" tcs="+tcsTicks+" yaw="+turn+" side="+side+" v="+speed);
+        if (crossing<0 || distance<2 || slipTicks<12) throw new AssertionError("missing powered motion under slip");
+        if (mode.equals("spin_hold") || mode.equals("spin_tcs")) {
+            if (recovery<0 || recoverySpeed<=.5 || mode.equals("spin_tcs") && tcsTicks==0)
+                throw new AssertionError("no rolling recovery");
+        } else if (mode.equals("spin_brake")) {
+            if (serverSpin || Math.abs(speed)>.2) throw new AssertionError("failed to brake");
+        } else if (mode.equals("spin_left") || mode.equals("spin_right")) {
+            int sign=mode.equals("spin_left") ? -1 : 1;
+            if (turn*sign<4 || side*sign<.2) throw new AssertionError("steering had no effect on path");
+        } else if (speed<2 || !serverSpin || peak<.2) throw new AssertionError("lost power or slip");
     }
 }

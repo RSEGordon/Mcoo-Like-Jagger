@@ -1,0 +1,11 @@
+{
+  "name": "jagger-hiore-build",
+  "private": true,
+  "description": "Build-only dependencies for HiOre's Vue SFC to Java compiler",
+  "devDependencies": {
+    "@babel/parser": "7.29.21",
+    "@vue/compiler-sfc": "3.5.22",
+    "@vue/runtime-core": "3.5.22",
+    "postcss": "8.5.35"
+  }
+}

@@ -35,6 +35,10 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
     private final VehicleBindings.Flight keys;
     private CameraOverrideHandle camera;
     private String owner;
+    private static final int MAX_COAST_GAP_TICKS = 5;
+    private static final long MAX_COAST_GAP_NANOS = 300_000_000L;
+    private record PendingCruise(String instance, int vehicle, int tick, long nanos, float target) {}
+    private PendingCruise pendingCruise;
     private String assistance;
     private double dx;
     private double dy;
@@ -277,6 +281,8 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
             dx = dy = 0;
             interrupted = false;
             if (isShip) {
+                if (pendingCruise != null && !ctx.onGround() && ctx.instanceId().equals(pendingCruise.instance())
+                        && canResumeCruise()) spaceship.resumeCruise(pendingCruise.target());
                 spaceship.sample(frame);
                 assistance = "MANUAL";
                 hud = spaceship.hudState();
@@ -289,6 +295,7 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
             }
             previousPadView = padView;
             padView = isShip || "AIRPLANE".equals(caps.flightProfile()) ? padViewSource.get() : null;
+            pendingCruise = null;
             owner = ctx.instanceId();
             submitted = true;
             return true;
@@ -311,6 +318,7 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
     }
 
     public void suspendInput() {
+        pendingCruise = null;
         previousPadView = padView = null;
         if (hud instanceof ShipHud) hud = null;
         lookYaw = lookPitch = 0;
@@ -322,6 +330,7 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
 
     // A focused menu may keep the existing lease, but cannot start a new one.
     public void releaseIfInvalid() {
+        if (pendingCruise != null && !canResumeCruise()) pendingCruise = null;
         if (camera == null) return;
         var caps = FlyMeApi.currentControlCapabilities().orElse(null);
         if (!owns(caps) || (!acceptsInput() && !keepsCameraInMenu(caps))) {
@@ -330,10 +339,36 @@ public final class FlightProvider implements IndependentFlightSimControlProvider
     }
 
     @Override public void onShipThrottleCut(boolean forward) {
+        pendingCruise = null;
         spaceship.cutThrottle(forward);
     }
 
+    private boolean canResumeCruise() {
+        if (!acceptsInput() || !settings.spaceshipEnabled || !coastAvailable() || !spaceship.neutralTravel()) return false;
+        var player = Minecraft.getInstance().player;
+        var vehicle = player.getVehicle();
+        int age = player.tickCount - pendingCruise.tick();
+        return vehicle != null && !vehicle.isRemoved() && vehicle.getFirstPassenger() == player
+                && vehicle.getId() == pendingCruise.vehicle() && age >= 0 && age <= MAX_COAST_GAP_TICKS
+                && System.nanoTime() - pendingCruise.nanos() <= MAX_COAST_GAP_NANOS;
+    }
+
     @Override public void onControlLost() {
+        // A momentary telemetry expiry can interrupt coast as it returns to
+        // cruise. Release the camera and all axes immediately. Only the set
+        // point can survive, and only until the next fresh sample or timeout.
+        if (owner != null) {
+            pendingCruise = null;
+            float target = spaceship.coastTarget();
+            if (target > 0 && acceptsInput() && spaceship.neutralTravel()
+                    && FlyMeApi.currentControlCapabilities().isEmpty()) {
+                var player = Minecraft.getInstance().player;
+                var vehicle = player.getVehicle();
+                if (vehicle != null && vehicle.getFirstPassenger() == player) {
+                    pendingCruise = new PendingCruise(owner, vehicle.getId(), player.tickCount, System.nanoTime(), target);
+                }
+            }
+        }
         previousPadView = padView = null;
         hud = null;
         helicopter.reset();

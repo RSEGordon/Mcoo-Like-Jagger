@@ -1,10 +1,17 @@
-plugins { id 'java' }
+plugins {
+    id 'java'
+    id 'dev.hiore.vue'
+}
 
 group = 'dev.mcoo'
-version = '3.1.11+26.2'
+version = '3.1.12+26.2'
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
+}
+hioreVue {
+    basePackage = 'dev.mcoo.aerobatics.ui.generated'
+    nodeModulesDir = file('.sandbox/vue/node_modules')
 }
 
 // 26.2 ships named classes. Use local copies of the official client, libraries,
@@ -22,14 +29,16 @@ dependencies {
     compileOnly mc
     compileOnly files(new File(deps, 'mixinextras-fabric-0.5.4.jar'))
     compileOnly fileTree('.sandbox/fabric/0.159.0+26.2') { include '*.jar' }
-    compileOnly files(new File(deps, 'hiore-26.53.62+26.2.jar'))
+    compileOnly files(new File(deps, 'hiore2.0-26.70.98+26.2.jar'))
     testImplementation api
     testImplementation fileTree('.sandbox/lib') { include 'gson-*.jar', 'slf4j-api-*.jar' }
 }
 jar { from sourceSets.preview.output }
 sourcesJar {
+    includeEmptyDirs = false
     from sourceSets.preview.allSource
     from('branding') { into 'branding' }
+    from('src/main/vue') { into 'vue' }
 }
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
@@ -37,8 +46,11 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += ['-proc:none', '-Xlint:all,-classfile']
 }
 processResources {
-    inputs.property 'version', version
-    filesMatching('fabric.mod.json') { expand version: project.version }
+    filteringCharset = 'UTF-8'
+    def modVersion = project.version.toString()
+    inputs.property 'version', modVersion
+    from('branding/mcoo-like-jagger-white.svg') { into 'assets/mcoo_like_jagger' }
+    filesMatching('fabric.mod.json') { expand version: modVersion }
 }
 tasks.withType(Jar).configureEach {
     from('LICENSE', 'NOTICE')
@@ -76,19 +88,44 @@ tasks.named('test') {
     dependsOn controllerTest, settingsTest, padTest, roadTest, wheelTest
 }
 tasks.register('verifyMod') {
-    dependsOn jar
+    dependsOn jar, sourcesJar
+    def expectedVersion = project.version.toString()
+    def runtimeArchive = jar.archiveFile
+    def sourceArchive = sourcesJar.archiveFile
+    def originalSvg = file('branding/mcoo-like-jagger-white.svg')
+    def resources = file('src/main/resources')
+    def vueSource = file('src/main/vue/ControlPanel.vue')
     doLast {
-        def path = jar.archiveFile.get().asFile
+        def path = runtimeArchive.get().asFile
         new java.util.zip.ZipFile(path).withCloseable { zip ->
             assert zip.getEntry('fabric.mod.json')
             def metadata = new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getEntry('fabric.mod.json')))
             assert metadata.depends['fabric-api'] == '>=0.159.0'
-            assert metadata.version == project.version.toString()
-            assert zip.getInputStream(zip.getEntry(metadata.icon)).bytes == file("src/main/resources/${metadata.icon}").bytes
+            // The SFC uses layout slots only. No generated tool-card calls require 26.70.98.
+            assert metadata.depends.hiore == '>=26.70.90+26.2' && metadata.id == 'mcoo_like_jagger'
+            assert metadata.description
+            def translationKeys = ['zh_cn', 'en_us'].collect { lang ->
+                def entry = zip.getEntry("assets/mcoo_like_jagger/lang/${lang}.json")
+                new groovy.json.JsonSlurper().parse(zip.getInputStream(entry)).keySet()
+            }
+            assert translationKeys[0] == translationKeys[1]
+            assert zip.getInputStream(zip.getEntry('assets/mcoo_like_jagger/mcoo-like-jagger-white.svg')).bytes ==
+                    originalSvg.bytes
+            assert metadata.version == expectedVersion
+            assert zip.getInputStream(zip.getEntry(metadata.icon)).bytes == new File(resources, metadata.icon).bytes
             assert zip.getEntry('mcoo_like_jagger.mixins.json')
             assert zip.getEntry('dev/mcoo/aerobatics/AerobaticsClient.class')
+            assert zip.getEntry('dev/mcoo/aerobatics/ui/generated/ControlPanelAotScene.class')
             assert !zip.entries().any { e -> e.name.endsWith('.jar') ||
                 (e.name.endsWith('.class') && !e.name.startsWith('dev/mcoo/aerobatics/')) }
+        }
+        new java.util.zip.ZipFile(sourceArchive.get().asFile).withCloseable { zip ->
+            assert zip.getInputStream(zip.getEntry('vue/ControlPanel.vue')).bytes == vueSource.bytes
+            assert zip.getInputStream(zip.getEntry('branding/mcoo-like-jagger-white.svg')).bytes == originalSvg.bytes
+            def scene = zip.getEntry('dev/mcoo/aerobatics/ui/generated/ControlPanelAotScene.java')
+            def generated = zip.getInputStream(scene).getText('UTF-8')
+            assert generated.contains('SOURCE_FILE = "ControlPanel.vue"')
+            assert !generated.contains('.updateContent(')
         }
     }
 }

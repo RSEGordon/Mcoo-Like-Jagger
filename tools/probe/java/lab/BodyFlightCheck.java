@@ -3,13 +3,14 @@ package lab;
 import dev.flymetothemcoo.api.FlyMeApi;
 import dev.flymetothemcoo.api.VehicleAttitude;
 import dev.mcoo.aerobatics.AerobaticsClient;
+import dev.mcoo.aerobatics.integration.FlyMeCapabilities;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
 final class BodyFlightCheck {
-    private static double turn, previous, minY, maxY, startZ, maxZ, minUp = 1;
+    private static double turn, previous, minY, maxY, startZ, maxZ, returnTravel, minUp = 1;
     private static Vec3 bankRight, bankForward;
     private static double originalViewY, totalHeading, previousHeading, lateHeading;
     private static double originalViewX, originalViewZ;
@@ -51,10 +52,27 @@ final class BodyFlightCheck {
                 Math.cos(p)*Math.sin(r), Math.sin(y)*Math.cos(r)+Math.cos(y)*Math.sin(p)*Math.sin(r));
     }
 
-    static boolean airplane(Minecraft client, int t) {
-        var keys = AerobaticsClient.bindings();
-        if (t == 0) client.player.connection.sendCommand("tp @s 0 90 0 0 0");
+    // The aerodynamic solver needs forward airspeed. A stationary mid-air
+    // spawn is already in a stall before we can take the pilot seat.
+    private static int climb(Minecraft client, int t, int altitude, int extraTicks) {
+        boolean runway = FlyMeCapabilities.aeroAvailable();
+        if (t == 0) client.player.connection.sendCommand("tp @s 0 " + (runway ? -60 : altitude) + " 0 0 0");
         if (t == 10) setup(client, "airplane");
+        if (!runway) return t;
+        var keys = AerobaticsClient.bindings();
+        keys[4].setDown(t >= 24);
+        keys[1].setDown(t >= 85 && t < 96);
+        if (t == extraTicks + 125) {
+            check(!pose().onGround() && pose().y() > -20 && 20 * pose().velocityZ() > 8,
+                    "airborne climb y=" + pose().y() + " speedZ=" + 20*pose().velocityZ());
+        }
+        return t - extraTicks;
+    }
+
+    static boolean airplane(Minecraft client, int t) {
+        t = climb(client, t, 90, 230);
+        if (t < 24) return false;
+        var keys = AerobaticsClient.bindings();
         if (t == 45) check(FlyMeApi.currentControlCapabilities().orElseThrow().pitchLimit() >= 180,
                 "both sides negotiated continuous body pitch");
         keys[4].setDown(t >= 23 && t < 155);
@@ -73,15 +91,20 @@ final class BodyFlightCheck {
                 maxY = Math.max(maxY, a.y());
                 minY = Math.min(minY, a.y());
                 maxZ = Math.max(maxZ, a.z());
+                // Measure the backward leg while inverted. By the end of the
+                // loop a fast aircraft can already be past the first apex.
+                if (maxZ - startZ > 5 && f.z() < 0)
+                    returnTravel = Math.max(returnTravel, maxZ - a.z());
             }
             previous = angle;
+            if (t % 20 == 0) System.out.println("[LAB] loop " + t + " " + turn + " y=" + a.y() + " z=" + a.z());
             minUp = Math.min(minUp, client.gameRenderer.mainCamera().upVector().y());
             if (t == 245) Probe.shot(client);
             if (t == 349) {
                 check(turn < -350 && turn > -380 && !a.onGround()
-                                && maxY - minY > 10 && maxZ - a.z() > 5 && maxZ - startZ > 5,
+                                && maxY - minY > 10 && returnTravel > 5 && maxZ - startZ > 5,
                         "mouse completes an airborne loop, turn=" + turn + " altitudeSpan=" + (maxY-minY)
-                                + " forwardExcursion=" + (maxZ-startZ) + " returnTravel=" + (maxZ-a.z()));
+                                + " forwardExcursion=" + (maxZ-startZ) + " returnTravel=" + returnTravel);
                 check(minUp < -.8, "third-person camera passes through inverted up=" + minUp);
             }
         }
@@ -364,10 +387,11 @@ final class BodyFlightCheck {
 
     private static int halfRollReleased, halfRolls;
 
-    static boolean planeFeel(Minecraft client, int t) {
+    static boolean planeFeel(Minecraft client, int t, boolean cruiser) {
         var keys = AerobaticsClient.bindings();
         var freeLook = KeyMapping.get("key.flymetothemcoo.free_look");
-        if (t == 0) client.player.connection.sendCommand("tp @s 0 115 0 0 0");
+        boolean runway = FlyMeCapabilities.aeroAvailable();
+        if (t == 0) client.player.connection.sendCommand(runway ? "tp @s 0 -60 0 0 0" : "tp @s 0 115 0 0 0");
         if (t == 10) {
             setup(client, "airplane");
             AerobaticsClient.settings().enabled = false;
@@ -385,7 +409,16 @@ final class BodyFlightCheck {
             AerobaticsClient.changed();
         }
         keys[4].setDown(t >= 36 && t < 138);
-        keys[1].setDown(t >= 96 && t < 111);
+        keys[1].setDown(t >= 96 && t < (runway ? 106 : 111));
+        if (Boolean.getBoolean("lab.timing") && t >= 50 && (t % 20 == 0 || t == 123)) {
+            var a = pose();
+            System.out.println("[LAB] plane input t=" + t + " up=" + keys[1].isDown()
+                    + " pitch=" + a.pitch() + " y=" + a.y() + " speedZ=" + 20*a.velocityZ()
+                    + " roll=" + a.roll() + " flying=" + AerobaticsClient.flying() + " ground=" + a.onGround());
+            if (runway) try {
+                System.out.println("[LAB] "+FlyMeApi.class.getMethod("currentAeroStatus").invoke(null));
+            } catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
+        }
         if (t == 50) {
             check(Math.abs(client.gameRenderer.mainCamera().xRot()) < .2
                     && Math.abs(client.player.getXRot() - 42) < .2,
@@ -403,7 +436,7 @@ final class BodyFlightCheck {
         }
         if (t == 67) checkPitch(client, 1, "cockpit recenters after Alt");
         if (t == 123) {
-            check(pose().pitch() < -15 && !pose().onGround(), "aircraft pitched up with S");
+            check(pose().pitch() < -15 && !pose().onGround(), "aircraft pitched up with S, pitch="+pose().pitch());
             checkPitch(client, 1, "cockpit follows airframe pitch");
             client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         }
@@ -442,8 +475,9 @@ final class BodyFlightCheck {
             check(Math.abs(pose().pitch() + 15) < 1, "recovery stops at pitch boundary " + pose().pitch());
         }
         keys[0].setDown(t >= 252 && t < 255);
-        keys[3].setDown(t >= 264 && t < 275);
-        if (t == 274) {
+        int release = runway ? 279 : 275;
+        keys[3].setDown(t >= 264 && t < release);
+        if (t == release - 1) {
             originalPitch = pose().pitch();
             check(Math.abs(originalPitch) > 2 && Math.abs(originalPitch) < 14 && Math.abs(pose().roll()) > 10,
                     "bank inside pitch band " + originalPitch + " / " + pose().roll());
@@ -451,6 +485,7 @@ final class BodyFlightCheck {
         if (t == 360) {
             check(Math.abs(pose().roll()) < 1 && Math.abs(pose().pitch() - originalPitch) < 1,
                     "wings level with pitch retained " + pose().pitch() + " / " + pose().roll());
+            if (cruiser) return true;
         }
         if (t > 360) {
             boolean invert = halfRolls == 0;
@@ -535,15 +570,16 @@ final class BodyFlightCheck {
 
     private static int lookStart = -1, bankStage;
     static boolean bankLook(Minecraft client, int t) {
-        if (t == 0) client.player.connection.sendCommand("tp @s 0 120 0 0 0");
-        if (t == 10) setup(client, "airplane");
+        t = climb(client, t, 120, 150);
+        if (t < 24) return false;
         var keys = AerobaticsClient.bindings();
         keys[4].setDown(t >= 24 && t < 130);
         if (t < 130) return false;
         if (t > 400) throw new AssertionError("roll target not reached");
         var alt = KeyMapping.get("key.flymetothemcoo.free_look");
         if (lookStart < 0) {
-            boolean roll = Math.abs(pose().roll()) < (bankStage == 0 ? 81 : 169);
+            int releaseLead = FlyMeCapabilities.aeroAvailable() ? 25 : bankStage == 0 ? 9 : 11;
+            boolean roll = Math.abs(pose().roll()) < (bankStage == 0 ? 90 : 180) - releaseLead;
             keys[3].setDown(roll);
             if (!roll) lookStart = t;
             return false;

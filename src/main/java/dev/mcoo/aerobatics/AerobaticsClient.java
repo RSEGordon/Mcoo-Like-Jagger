@@ -72,6 +72,7 @@ public final class AerobaticsClient implements ClientModInitializer {
         ScreenEvents.BEFORE_INIT.register((client, screen, w, h) -> provider.suspendInput());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             provider.onControlLost();
+            provider.suspendInput();
             lastNotice = "";
             cooldown = 0;
         });
@@ -127,6 +128,8 @@ public final class AerobaticsClient implements ClientModInitializer {
     public static void saveTune(String id, Settings draft) throws IOException {
         settings.saveTune(id,draft,CONFIG);
     }
+
+    public static boolean saveFailed() { return saveFailed; }
 
     public static void save() {
         try {

@@ -4,41 +4,43 @@
 
 **简体中文** · [English](README.en.md)
 
-**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.1.11**
+**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.1.12**
 
 Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄飞特技、开直升机、驾驶航天器，也可以给每辆车单独设置驾驶辅助，在赛车仪表上看挡位、转速和漂移得分。
 
-[下载 3.1.11](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.11%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
+[下载 3.1.12](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.12%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
 
 ## 安装与首次使用
 
-**已经装过 Jagger？** 关闭游戏，用 [mcoo-like-jagger-3.1.11+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.11%2B26.2/mcoo-like-jagger-3.1.11%2B26.2.jar) 替换客户端 `mods` 中的旧版。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
+**升级到 3.1.12**　先关闭游戏，确认 HiOre 已升级至 26.70.90 或更新版本，再用 [mcoo-like-jagger-3.1.12+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.12%2B26.2/mcoo-like-jagger-3.1.12%2B26.2.jar) 替换客户端 `mods` 中的旧版 Jagger。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
 
 **第一次安装？** 先确认游戏版本为 Minecraft Java 26.2，再准备以下组件。每个模组只保留一个版本。
 
 | 位置 | 需要安装 |
 | --- | --- |
 | 客户端运行环境 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0 |
-| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、HiOre ≥ 26.53.62+26.2、Jagger 3.1.11 |
+| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、[HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2、Jagger 3.1.12 |
 | 多人服务器 | 兼容的 FlyMe、对应依赖和载具包。**Jagger 只装在客户端** |
 | 可选扩展 | 手柄用 [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 和 YACL。飞行仪表可用 FlightAssistant Continued 及其依赖 |
 
-> 想用 ABS 和 TCS，建议两端配套使用支持四轮反馈的 [FlyMe 26.76.147](https://github.com/McooServers/FlyMetotheMcoo/releases/tag/v26.76.147%2B26.2) 或兼容版本，并选择声明了驱动布局的车包。该版 FlyMe 的机库和工坊需要 HiOre ≥ 26.56.79+26.2。
+> 建议两端使用 [FlyMe 26.80.155](https://github.com/McooServers/FlyMetotheMcoo/releases/tag/v26.80.155%2B26.2)。航天器惯性滑行需要客户端和服务端都支持，旧连接保留巡航。ABS 和 TCS 还需要四轮反馈和声明了驱动布局的车包。
 
-进世界后按 **V** 打开 FlyMe 机库，在左上角切换到 **Mcoo Like Jagger**。如果改过机库键，请用自己的绑定。
+在世界里按 **H** 打开 HiOre「模组中心」，选择白色标志旁的 **Mcoo Like Jagger**。也可以按 **V** 打开 FlyMe 机库，从切换模组菜单进入。改过按键时使用自己的绑定。
+
+左侧切换载具，右上角只开关当前页的驾驶模式。调节摇杆曲线时，图上会显示半程输入对应的输出。打开「镜头与显示」可预览偏移。普通设置自动保存，工坊调校需要单独提交。
 
 | 想做什么 | 在设置里怎么选 |
 | --- | --- |
-| 第一次开车 | 地面 → 快速设置 → **日常**，自动开启高级驾驶 |
-| 只想看车速表 | 地面 → 快速设置 → **赛车仪表**，可保留 FlyMe 原生操控 |
+| 第一次开车 | 地面载具 → 快速设置 → **日常**，自动开启高级驾驶 |
+| 只想看车速表 | 地面载具 → 镜头与显示 → **赛车仪表**，可保留 FlyMe 原生操控 |
 | 改装一辆车 | 开启高级驾驶和「使用联动调校编辑器」，再点机库仓库的改装图标 |
-| 飞固定翼 | 开启「特技飞行模式」，第一次飞建议保留「简易特技辅助」 |
+| 飞固定翼 | 开启「特技飞行」，第一次飞建议保留「简易特技辅助」 |
 | 开直升机 | 在「直升机」页单独开启特技驾驶 |
 | 驾驶水滴 | 在「航天器」页调整操控。水滴仅可在末地召唤 |
 
 ## 高级驾驶
 
-进入 **地面 → 快速设置**，任选一种风格就会开启高级驾驶并切回自动挡。之后可以单独改辅助或启用手动挡。
+进入 **地面载具 → 快速设置**，任选一种风格就会开启高级驾驶并切回自动挡。之后可以单独改辅助或启用手动挡。
 
 | 风格 | ABS 防抱死 | TCS 牵引力控制 | ESC 车身稳定控制 | 自动反打 |
 | --- | --- | --- | --- | --- |
@@ -67,7 +69,7 @@ Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄�
 
 ### 赛车仪表
 
-在「快速设置」里切换赛车仪表。关闭后恢复 FlyMe 原生面板。
+在「地面载具 → 镜头与显示」里切换赛车仪表。关闭后恢复 FlyMe 原生面板。
 
 | 模式 | 指针 | 中央显示 |
 | --- | --- | --- |
@@ -99,13 +101,13 @@ Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄�
 
 W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归零。W 和 S 或 RT 和 LT 同按可同时给油与脚刹，达到路面附着估算的抱死阈值后停止驱动。旧服双踩回退到紧急制动。右摇杆按位置控制观察角，死区 10%，水平最大 150°，竖向最大 65°。
 
-第三人称围绕车身中心，默认向下看 10°，叠加载具包原有偏角。地面页的左右、上下、远近偏移独立保存，归零仅影响本页。右摇杆按渲染帧插值，回中时恢复跟随。地面左摇杆中心死区为 8%。可在驾驶辅助页调整漂移跟随和动态拉远。
+第三人称围绕车身中心，默认向下看 10°，叠加载具包原有偏角。地面页的左右、上下、远近偏移独立保存，归零仅影响本页。右摇杆按渲染帧插值，回中时恢复跟随。地面左摇杆中心死区为 8%。可在「镜头与显示」页调整漂移跟随和动态拉远。
 
 </details>
 
 ## 车辆调校
 
-1. 在 **地面 → 快速设置** 中开启「高级驾驶」和「使用联动调校编辑器」。
+1. 在 **地面载具 → 快速设置** 中开启「高级驾驶」和「使用联动调校编辑器」。
 2. 回到机库仓库，点击目标车辆的改装图标。想导入或导出方案，按住 **Shift** 点击图标进入 FlyMe 原生工坊。
 3. 调整各页参数。换页保留草稿，预设和「撤销本页修改」只影响当前页。按 **Esc** 或取消会放弃所有未提交的修改。
 4. **收纳车辆或在地面停稳后提交**（速度不超过 0.5 m/s）。各页一起保存到服务端的这辆车上。重新打开可核对车包限制下实际生效的值。
@@ -151,6 +153,8 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 
 正飞和倒飞时，巡航俯仰角上下 15° 以内，辅助不会改变俯仰。超出范围时，辅助只修正到最近的边界。例如，默认配平下抬头 10° 松杆，机头不会被压平。抬头 25° 松杆，机头会逐渐回到抬头 15° 左右。这项辅助不控制高度。
 
+新版 FlyMe 的机翼会保留转动惯性。简易特技辅助会提前减小回正力度。倒飞时请选用适合特技的机型，普通巡航机在负迎角下仍可能失速。
+
 > **3.1.8 手柄视角**　固定翼开启特技模式后，按住 **LB** 用右摇杆环顾，按住 **RB** 看正后方。两个键都松开后恢复跟随，右摇杆回中才恢复偏航。航天器用右摇杆直接环顾，按住 **R3** 后视，肩键继续控制横滚。
 
 取得驾驶权后，Jagger 会接管已开启特技模式的机型，无需再开 FlyMe 的实例模拟飞行。默认开启的「简易特技辅助」会帮助回正。关闭后可手动控制三轴，松键时保留当前姿态，仍受风和平台限制。
@@ -189,7 +193,7 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 
 ### 水滴航天器
 
-将水滴载具包（`aerobatics:droplet`）放到服务端的 `config/flymetothemcoo/packs`。在「航天器」页可以分别切换特技驾驶、拉绳转向、自动压坡、横滚回正、拉绳准星、镜头动态反馈和随速度拓宽视野。默认全部开启，关闭拉绳可改用鼠标直控。
+将水滴载具包（`aerobatics:droplet`）放到服务端的 `config/flymetothemcoo/packs`。打开「航天器」，在右上角切换特技驾驶。「操控设置」可调整拉绳转向、自动压坡和横滚回正。「镜头与显示」可切换拉绳准星、镜头动态反馈和随速度拓宽视野。默认全部开启，关闭拉绳可改用鼠标直控。
 
 | 特技模式 | 键鼠 | Controlify |
 | --- | --- | --- |
@@ -204,6 +208,8 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 
 **惯性滑行**需要客户端和服务端都支持 [FlyMe 的滑行接口](https://github.com/McooServers/FlyMetotheMcoo/pull/15)。松开推进、升降和平移，再按住 C 或 Y，船头可以转向，飞船继续沿原方向移动。松开后按原巡航目标逐渐改变航迹。推进、制动、平移、升降和加力优先。旧版 FlyMe 继续正常巡航。
 
+**滑行时遇到卡顿**　姿态过期时，Jagger 立即交回操控和镜头。在滑行中或刚松开滑行键的一秒内，如果同一驾驶员仍在同一艘船上，且在失去接管后的 5 刻和 300 毫秒内重新收到有效姿态，Jagger 可以接回原来的正向巡航目标。按住滑行键时沿当前速度继续滑行。刹车、主动推进、开菜单、失焦或超时都会取消恢复。
+
 3.1.11 起，自动压坡随速度增强，可以单独关闭。升级时它沿用原横滚回正开关。镜头动态和速度视野可分别关闭，视野最多增加 6°。
 
 **自动降落**默认在离地 10 格以内可用。船顶朝上、倾角不超过 30° 时，长按左 Ctrl（手柄 X）半秒再松开，飞船会刹停、调平并缓降。按空格（手柄 A）取消。没有检测到地面时不会启动。触发高度可设为 0–32 格，设为 0 会关闭自动降落。
@@ -215,7 +221,7 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 
 普通模式用空格 / Shift 升降、W / S 前后移动、A / D 偏航、Z / C 平移。手柄左摇杆控制前后移动和偏航，RT / LT 升降。
 
-特技模式按一次 Z 进入平移，W/S 沿机身上下移动，A/D 左右横移。再按 Z 退出。旧版 B 键和独立横移绑定已移除，自定义用户可在航天器页重新绑定。按住 Alt 可上下左右环顾，镜头跟随机身横滚。
+特技模式按一次 Z 进入平移，W/S 沿机身上下移动，A/D 左右横移。再按 Z 退出。旧版 B 键和独立横移绑定已移除，自定义用户可在「航天器 → 按键与手柄」重新绑定。按住 Alt 可上下左右环顾，镜头跟随机身横滚。
 
 普通模式松推进自动制动，升降时最多俯仰 6°，转向与横移合计最多侧倾 12°，前推仍沿水平面。特技模式松推进保持巡航，打开菜单清空巡航。自动回正只调整横滚，保留瞄准俯仰。按住加力时临时全速，松开返回巡航目标，机库常开加力仍优先。水滴仅可在末地召唤。正向巡航 45 m/s，加力 55 m/s，倒车与横移上限 10 m/s。
 
@@ -233,7 +239,7 @@ W、A/D、S 分别用 5、4、3 tick 达到满指令，松手最多 3 tick 归�
 
 ### 找不到设置或按键冲突怎么办？
 
-在原版「选项 → 按键绑定」里找到 **Mcoo Like Jagger**，给「打开特技设置」和「切换特技模式」指定快捷键。两者默认均未绑定。Jagger 设置页中按 Esc 取消改绑，Delete 清除绑定，红色叹号表示冲突。手柄请在 Controlify 动作列表中改绑。
+在原版「选项 → 按键绑定」里找到 **Mcoo Like Jagger**，给「打开特技设置」和「切换特技模式」指定快捷键。两者默认均未绑定。Jagger 的「按键与手柄」页中按 Esc 取消改绑，Delete 清除绑定，红色叹号表示冲突。手柄请在 Controlify 动作列表中改绑。
 
 ### 为什么看不到 ABS 和 TCS？
 
@@ -291,6 +297,8 @@ FlightAssistant Continued 3.2.0 的水平仪和俯仰梯在特技接管期间使
 <details>
 <summary>从源码构建与准备依赖</summary>
 
+首次构建先安装 Git、Node.js 和 npm，然后在项目根目录运行 `./tools/prepare-ui.ps1`。脚本会在 `.sandbox` 准备 HiOre 26.70.98 的 Vue 编译器和锁定的前端依赖。Gradle 会将 `src/main/vue/ControlPanel.vue` 预编译为 Java。游戏运行时无需 Node.js。
+
 项目使用 Java 25、Gradle 9.9.3 和 Minecraft 26.2 已命名的客户端类。所有游戏和模组依赖都为本地 `compileOnly`，不随附属打包。构建需要 Controlify 的 API，玩家运行时可以不安装 Controlify。已准备好本项目沙箱时，直接在 PowerShell 运行以下命令，使用自己安装的 JDK 25。
 
 ```powershell
@@ -303,7 +311,7 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '.sandbox/gradle'
 新工作区需要先准备依赖。将下面文件放到一个目录中，用 Python 3 运行 `python tools/prepare.py "<本机 .minecraft>" "<依赖目录>"`。脚本针对 Windows x64 的 `versions/26.2-Fabric 0.19.3`，提取官方和预览版两套 API。加上 `--test-assets` 可另外复制本地资源并生成测试包。
 
 - `fabric-api-0.159.0+26.2.jar`，编译使用最低版本。玩家已有同一 MC 版本的较新兼容版时可直接保留。
-- 编译使用 `hiore-26.53.62+26.2.jar`，对应 [HiOre 源码](https://github.com/GeminiAlpha-1/HiOre/tree/ad3313970f25fe7c2897e8c5668644582d1822c9)。新版沙盒回放另需 `hiore-26.56.79+26.2.jar`，放入依赖目录或客户端 mods 中；游戏内仅安装新版。
+- [HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) 的 `hiore2.0-26.70.98+26.2.jar`。同一实例只放一个 HiOre。
 - `flymetothemcoo-26.76.147+26.2.jar` 与旧 PR 版 `flymetothemcoo-26.69.135+26.2.jar`，也可提供对应的 `-standalone.jar` 或 `flymetothemcoo-api-<版本>.jar`。两套 API 分开编译，游戏中只装一个 FlyMe。
 - 文件名包含 controlify 和 26.2、内部版本为 `4.1.0+mc26.2` 的 [Controlify](https://github.com/isXander/Controlify) JAR
 
@@ -319,7 +327,7 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '.sandbox/gradle'
 | 键盘默认键、设置页顺序 | `input/VehicleBindings`。控制逻辑按名称读取，旧探针依赖 `all` 列表顺序 |
 | 手柄动作与输入层 | `integration/ControlifyCompat.Action`。枚举名的小写形式是持久化 ID；同时检查语言文件和默认映射 |
 | 飞行控制 | `integration/FlightProvider` 管理接管、鼠标和相机，按 tick 将 `FlightFrame` 交给 `AircraftControls`、`HelicopterControls` 或 `SpaceshipControls`。算法在 `control/` |
-| 地面驾驶 | `integration/GroundProvider` 对接 FlyMe，`control/RoadControl` 计算辅助和挡位，`integration/GroundCamera` 管理镜头 |
+| 设置、改键与车库 | `src/main/vue/ControlPanel.vue` 负责布局，`ui/HiOreHub` 注册入口和本地透明 SVG。`ui/AerobaticsScreen` 管理页面切换和保存，控件分属 `FlightPage`、`GroundPage`、`CameraPage`、`GaragePage` 和 `BindingEditor` |
 | 设置、改键与车库 | `ui/AerobaticsScreen` 管理页面切换和保存，控件分属 `FlightPage`、`GroundPage`、`GaragePage` 和 `BindingEditor` |
 | 准星与仪表 | `ui/FlightHud`、`ui/RacingHud` 读取控制器快照 |
 | 配置兼容 | `config/Settings` 管理当前值，`RoadSetup` 映射旧车档案字段，`SettingsStore` 负责读写；修改后跑 `settingsTest` |

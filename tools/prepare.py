@@ -14,6 +14,8 @@ game = sandbox / 'game'
 lib = sandbox / 'lib'
 fabric_version = '0.159.0+26.2'
 fabric_jar = f'fabric-api-{fabric_version}.jar'
+hiore_version = '26.70.98+26.2'
+hiore_jar = f'hiore2.0-{hiore_version}.jar'
 fabric = sandbox / 'fabric' / fabric_version
 for directory in [lib, fabric, game/'mods', deps, sandbox/'home', sandbox/'temp']:
     directory.mkdir(parents=True, exist_ok=True)
@@ -42,15 +44,19 @@ stage(version/(version.name+'.jar'),lib/'minecraft-26.2.jar',meta['downloads']['
 mixinextras = 'mixinextras-fabric-0.5.4.jar'
 with zipfile.ZipFile(lib/'fabric-loader-0.19.3.jar') as loader:
     (deps/mixinextras).write_bytes(loader.read('META-INF/jars/'+mixinextras))
-for name in ['hiore-26.53.62+26.2.jar',fabric_jar]:
-    if (mods/name).exists() and mods.resolve() != deps.resolve():
-        stage(mods/name,deps)
-    stage(deps/name,game/'mods')
-for source in (mods, version/'mods'):
-    gui = source/'hiore-26.56.79+26.2.jar'
-    if gui.is_file() and source.resolve() != deps.resolve():
-        stage(gui, deps)
-        break
+for name in (fabric_jar, hiore_jar):
+    for source in (mods, version/'mods'):
+        if (source/name).is_file() and source.resolve() != deps.resolve():
+            stage(source/name, deps)
+            break
+    if not (deps/name).is_file():
+        raise FileNotFoundError(f'Provide {name} for the 26.2 client build')
+    if name == fabric_jar:
+        stage(deps/name, game/'mods')
+with zipfile.ZipFile(deps/hiore_jar) as z:
+    metadata = json.loads(z.read('fabric.mod.json'))
+    if (metadata['id'], metadata['version']) != ('hiore', hiore_version):
+        raise ValueError(f'Expected {hiore_jar}, found {metadata["id"]} {metadata["version"]}')
 pad = sandbox/'pad'
 pad.mkdir(exist_ok=True)
 for source in (mods,version/'mods',pad):

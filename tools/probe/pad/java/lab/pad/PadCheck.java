@@ -663,6 +663,31 @@ public final class PadCheck {
         if(elapsed==345) {
             check(Math.abs(forwardSpeed(pose))<1,"LT stops");
             System.out.println("[PAD] acro spaceship passed both sticks, both shoulders, and both triggers");
+            if (!dev.mcoo.aerobatics.integration.FlyMeCapabilities.coastAvailable()) return true;
+            var cfg = AerobaticsClient.settings();
+            cfg.shipBank = cfg.shipLevel = cfg.shipTether = false;
+            axis(4,1);
+        }
+        if (elapsed==375) axis(4,0);
+        if (elapsed==389) {
+            check(forwardSpeed(pose)>40,"RT restored cruise");
+            dispatch.accept(new LogicalSignal.ButtonPress(System.nanoTime(), input("button/north")));
+            before = pose;
+        }
+        if (elapsed==398) axis(3, .90f);
+        if (elapsed > 398 && elapsed < 473 && Math.abs(Math.IEEEremainder(pose.yaw()-before.yaw(),360)) > 155)
+            axis(3, 0);
+        if (elapsed==474) {
+            axis(3, 0);
+            double delta = Math.abs(Math.IEEEremainder(pose.yaw()-before.yaw(),360));
+            double error = 20*Math.hypot(pose.velocityX()-before.velocityX(),pose.velocityZ()-before.velocityZ());
+            System.out.println("[LAB] simulated Y coast turn="+delta+" horizontal velocity change="+error);
+            check(delta>110 && error<1 && forwardSpeed(pose)<-12, "Y holds world velocity while turning");
+            dispatch.accept(new LogicalSignal.ButtonRelease(System.nanoTime(), input("button/north")));
+        }
+        if (elapsed==536) {
+            check(forwardSpeed(pose)>35,"cruise reacquired after releasing Y");
+            System.out.println("[LAB] Y released, forward speed="+forwardSpeed(pose));
             return true;
         }
         return false;

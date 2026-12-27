@@ -3,9 +3,9 @@ SPDX-License-Identifier: GPL-3.0-only
 
 Separately installed software (not included in the add-on)
 Fly Me to the Mcoo / public flight control API, GPL-3.0-only
-https://github.com/McooServers/Fly-Me-to-the-Mcoo
-HiOre 26.53.62+26.2, LGPL-3.0-only
-https://github.com/GeminiAlpha-1/HiOre/tree/ad3313970f25fe7c2897e8c5668644582d1822c9
+https://github.com/McooServers/FlyMetotheMcoo
+HiOre 2.0 26.70.98+26.2 and its build-time Vue compiler, LGPL-3.0-only
+https://github.com/McooServers/HiOre/tree/ec1f6805f405f7685b65546910b036f1a34178e9
 Fabric Loader 0.19.3 and Fabric API 0.159.0+26.2 or later for Minecraft 26.2
 https://fabricmc.net/
 Optional integration with Controlify 4.1.0+mc26.2, LGPL-3.0-or-later

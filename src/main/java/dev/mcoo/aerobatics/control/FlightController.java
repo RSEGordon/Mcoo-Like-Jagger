@@ -3,6 +3,7 @@ package dev.mcoo.aerobatics.control;
 import dev.flymetothemcoo.api.FlightControlCapabilities;
 import dev.flymetothemcoo.api.FlightSimContext;
 import dev.flymetothemcoo.api.VehicleFlightParams;
+import java.util.function.BooleanSupplier;
 
 /** One instance per local pilot. All rates are degrees per tick. */
 public final class FlightController {
@@ -70,11 +71,22 @@ public final class FlightController {
     private final MouseAxisController heading = new MouseAxisController();
     private final MouseAxisController mousePitch = new MouseAxisController();
     private final AutoHoverController hover = new AutoHoverController();
+    private final BooleanSupplier fixedWingAero;
+    private static final double LEVEL_GAIN = .085;
+    private static final double AERO_LEVEL_GAIN = .048;
     private String instance;
     private String profile;
     private enum Wings { UPRIGHT, INVERTED }
     private Wings wings;
     private float recoveryPitch, recoveryRoll;
+
+    public FlightController() {
+        this(() -> false);
+    }
+
+    public FlightController(BooleanSupplier fixedWingAero) {
+        this.fixedWingAero = fixedWingAero;
+    }
 
     public static boolean supports(FlightControlCapabilities c) {
         return c != null && c.independentAxes() && mode(c.flightProfile()) != Mode.UNSUPPORTED
@@ -185,11 +197,15 @@ public final class FlightController {
                 recoveryPitch = recoveryRoll = 0;
                 return new Frame(throttle, yaw, pitch, roll, "MANUAL");
             }
+            // The aero solver carries angular velocity after a command. Taper earlier
+            // near the target so the aircraft settles at the edge of the pitch band.
             // Body pitch acts in the opposite world direction when upside down.
-            return easeRecovery(bodyCorrection(caps, throttle, yaw, inverted ? -error : error, rollError), in, .65f);
+            double correction = fixedWingAero.getAsBoolean() ? AERO_LEVEL_GAIN : LEVEL_GAIN;
+            return easeRecovery(bodyCorrection(caps, throttle, yaw, inverted ? -error : error,
+                    rollError, correction), in, .65f);
         }
-        if (!in.pitchHeld()) pitch = level(error, caps.pitchRate());
-        if (!in.rollHeld()) roll = level(rollError, caps.rollRate());
+        if (!in.pitchHeld()) pitch = level(error, caps.pitchRate(), LEVEL_GAIN);
+        if (!in.rollHeld()) roll = level(rollError, caps.rollRate(), LEVEL_GAIN);
         return easeRecovery(new Frame(throttle, yaw, pitch, roll, "LEVEL"), in, .65f);
     }
 
@@ -218,11 +234,11 @@ public final class FlightController {
         boolean folded = Math.abs(ctx.pitch()) > 90;
         double pitch = folded ? wrap(180 - ctx.pitch()) : ctx.pitch();
         double bank = folded ? wrap(ctx.roll() + 180) : ctx.roll();
-        return bodyCorrection(caps, throttle, yaw, trim - pitch, -bank);
+        return bodyCorrection(caps, throttle, yaw, trim - pitch, -bank, LEVEL_GAIN);
     }
 
     private static Frame bodyCorrection(FlightControlCapabilities caps, float throttle, float yaw,
-                                        double pitchError, double rollError) {
+                                        double pitchError, double rollError, double correction) {
         // Rz(roll correction) Rx(pitch correction) in the current body frame.
         double p = Math.toRadians(pitchError) / 2;
         double r = Math.toRadians(rollError) / 2;
@@ -230,12 +246,12 @@ public final class FlightController {
         double w = Math.cos(p) * Math.cos(r);
         double sin = Math.sqrt(Math.max(0, 1 - w*w));
         double gain = sin < 1e-8 ? 0 : Math.copySign(Math.toDegrees(2 * Math.atan2(sin, Math.abs(w))) / sin, w);
-        return new Frame(throttle, yaw, level(x * gain, caps.pitchRate()),
-                level(z * gain, caps.rollRate()), "LEVEL");
+        return new Frame(throttle, yaw, level(x * gain, caps.pitchRate(), correction),
+                level(z * gain, caps.rollRate(), correction), "LEVEL");
     }
 
-    private static float level(double error, float rate) {
-        return Math.abs(error) <= 0.05 ? 0 : axis(error * 0.085 / rate);
+    private static float level(double error, float rate, double correction) {
+        return Math.abs(error) <= 0.05 ? 0 : axis(error * correction / rate);
     }
 
     /** The host applies rates directly. A proportional rate tapers smoothly towards zero. */

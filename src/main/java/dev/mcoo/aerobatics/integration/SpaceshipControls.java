@@ -20,6 +20,7 @@ final class SpaceshipControls {
     private boolean landing, descending;
     private boolean waitDriveRelease, waitBankRelease;
     private boolean fine, coasting, unsupported;
+    private int coastWindow;
 
     SpaceshipControls(Settings settings, VehicleBindings.Ship star) {
         this.settings = settings;
@@ -107,6 +108,12 @@ final class SpaceshipControls {
             if (settings.shipBank) cursor = ship.coordinate(cursor,ctx.roll(),ctx.pitch(),caps.yawRate(),caps.pitchRate());
         }
         coasting &= cursor.lift()==0;
+        // Keep only the forward set point during coast and its first second
+        // of braking back toward the new heading. Never remember boost.
+        if (coasting) coastWindow = 20;
+        else if (coastWindow > 0) coastWindow--;
+        if (ctx.onGround() || landing || fine || boost || Math.abs(drive) > .05f
+                || lift != 0 || slide != 0 || cursor.drive() <= 0) coastWindow = 0;
         setSpaceshipAxes(axes,new FlightController.Frame(cursor.lift(),cursor.yaw(),cursor.pitch(),cursor.roll(),"MANUAL"),
                 coasting ? 0 : cursor.drive(),slide);
         if (coasting) coast(axes);
@@ -142,9 +149,32 @@ final class SpaceshipControls {
 
     float fov() { return settings.shipFov && !landing ? ship.fov() : 0; }
 
-    void cutThrottle(boolean forward) { ship.cutThrottle(forward); }
+    float coastTarget() {
+        return coastWindow > 0 && cursor != null ? cursor.drive() : 0;
+    }
+
+    boolean neutralTravel() {
+        if (star.thrust.isDown() || star.brake.isDown() || star.boost.isDown() || star.rise.isDown()
+                || star.sink.isDown() || star.translateMode.isDown()) return false;
+        var pad = PadInput.current();
+        if (pad == null) return true;
+        var view = viewSource.get();
+        // Opposing triggers are still an intervention even when their net value is zero.
+        return !view.boost() && view.lift() == 0 && view.slide() == 0
+                && pad.forward() <= .05f && pad.backward() <= .05f
+                && pad.increase() < .025f && pad.decrease() < .025f
+                && pad.lateralLeft() == 0 && pad.lateralRight() == 0;
+    }
+
+    void resumeCruise(float target) { ship.restoreForwardCruise(target); }
+
+    void cutThrottle(boolean forward) {
+        coastWindow = 0;
+        ship.cutThrottle(forward);
+    }
 
     void suspend() {
+        coastWindow = 0;
         coasting = unsupported = fine = landing = descending = false;
         landTicks = 0;
         ship.reset();

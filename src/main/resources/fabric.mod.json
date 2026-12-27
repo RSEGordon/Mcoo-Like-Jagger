@@ -5,7 +5,7 @@
   "icon": "assets/mcoo_like_jagger/icon.png",
   "version": "${version}",
   "environment": "client",
-  "description": "Aircraft, helicopter, spaceship and ground controls, vehicle tuning and HUDs for Fly Me to the Mcoo.",
+  "description": "用键鼠或手柄驾驶固定翼飞机、直升机、航天器和地面载具。支持特技飞行、定点悬停、惯性滑行和漂移调校。",
   "license": "GPL-3.0-only",
   "entrypoints": {
     "client": ["dev.mcoo.aerobatics.AerobaticsClient"],
@@ -19,6 +19,6 @@
     "fabricloader": ">=0.19.3",
     "fabric-api": ">=0.159.0",
     "flymetothemcoo": ">=26.63.125+26.2",
-    "hiore": ">=26.53.62+26.2"
+    "hiore": ">=26.70.90+26.2"
   }
 }

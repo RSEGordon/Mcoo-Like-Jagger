@@ -4,35 +4,37 @@
 
 [简体中文](README.md) · **English**
 
-**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.1.11**
+**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.1.12**
 
 Jagger is a client-side add-on for Fly Me to the Mcoo (FlyMe). Fly loops, hover a helicopter, or pilot a starship with a keyboard and mouse or a controller. On the ground, set up driver assists for each car and track your gears, RPM, and drift score on the race HUD.
 
-[Download 3.1.11](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.11%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
+[Download 3.1.12](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.12%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
 
 ## Getting started
 
-**Upgrading?** Close Minecraft and replace the old Jagger file in your client's `mods` folder with [mcoo-like-jagger-3.1.11+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.11%2B26.2/mcoo-like-jagger-3.1.11%2B26.2.jar). Your settings, vehicle profiles, and key bindings carry over. Skip the `-sources` archive.
+**Upgrading to 3.1.12?** Close Minecraft, check that HiOre is version 26.70.90 or later and replace the old Jagger file in the client’s `mods` folder with [mcoo-like-jagger-3.1.12+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.12%2B26.2/mcoo-like-jagger-3.1.12%2B26.2.jar). Settings, vehicle profiles and key bindings carry over. Skip the `-sources` archive.
 
 **First time?** Use Minecraft Java 26.2 and install one copy of each mod in the appropriate `mods` folder.
 
 | Where | What to install |
 | --- | --- |
 | Client runtime | Java 25, Fabric Loader ≥ 0.19.3, Fabric API ≥ 0.159.0 |
-| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, HiOre ≥ 26.53.62+26.2, Jagger 3.1.11 |
+| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, [HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2, Jagger 3.1.12 |
 | Multiplayer server | A compatible FlyMe build, its dependencies, and vehicle packs. **Install Jagger on the client only.** |
 | Optional extras | For controllers, install [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 and YACL. For flight instruments, install FlightAssistant Continued and its dependencies. |
 
-> For ABS and traction control, use [FlyMe 26.76.147](https://github.com/McooServers/FlyMetotheMcoo/releases/tag/v26.76.147%2B26.2) or a compatible build with per-wheel telemetry on both the client and server. Choose a vehicle pack that declares its drivetrain. The hangar and workshop in that FlyMe release require HiOre ≥ 26.56.79+26.2.
+> We recommend [FlyMe 26.80.155](https://github.com/McooServers/FlyMetotheMcoo/releases/tag/v26.80.155%2B26.2) on both client and server. Inertial coast needs support on both ends. Older connections retain cruise control. ABS and TCS require wheel feedback and a vehicle pack that declares its drivetrain.
 
-In a world, press **V** (or your FlyMe hangar key) and select **Mcoo Like Jagger** in the top-left corner.
+Press **H** in a world to open the HiOre mod hub and choose **Mcoo Like Jagger** next to the white logo. You can also open the FlyMe hangar with **V** and use its mod switcher. Use your own keys if you changed the defaults.
+
+Select a vehicle on the left. The top-right switch affects that vehicle type only. The stick curve preview shows the output at half travel. **Camera & HUD** previews framing as you adjust offsets. Settings save automatically. Submit workshop edits separately.
 
 | What you want to do | Where to start |
 | --- | --- |
 | Take your first drive | Ground → Quick setup → **Daily** turns on advanced driving |
-| Keep FlyMe controls and add a speedometer | Ground → Quick setup → **Race HUD (both modes)** |
+| Keep FlyMe controls and add a speedometer | Ground → Camera & HUD → **Race HUD (both modes)** |
 | Tune a car | Enable **Advanced driving** and **Use linked tuning editor**, then click the car's tuning icon in the hangar |
-| Fly a fixed-wing aircraft | Enable **Aerobatics mode**. Leave **Simple flight assist** on for your first flight |
+| Fly a fixed-wing aircraft | Enable **Aerobatics**. Leave **Simple flight assist** on for your first flight |
 | Fly a helicopter | Enable aerobatics separately on the **Helicopter** tab |
 | Pilot the Droplet | Adjust controls on the **Starship** tab. You can summon the Droplet only in the End |
 
@@ -67,7 +69,7 @@ Set defaults for new cars while on foot. While driving, changes to assists and c
 
 ### Race HUD
 
-Toggle **Race HUD (both modes)** in Quick setup. Switching it off restores the FlyMe dashboard.
+Toggle **Race HUD (both modes)** under **Ground → Camera & HUD**. Switching it off restores the FlyMe dashboard.
 
 | Mode | Needle | Center display |
 | --- | --- | --- |
@@ -101,7 +103,7 @@ W, A/D, and S reach full input in five, four, and three ticks respectively. Rele
 
 The left stick has an 8% dead zone. The right stick has a 10% dead zone and controls the view up to 150° horizontally and 65° vertically. The camera interpolates between frames and resumes following when the stick returns to center.
 
-The chase camera orbits the car's center and looks down 10° by default, plus the pack's camera angle. Ground camera offsets are saved independently. Resetting them affects only this page. Adjust drift follow and dynamic zoom under **Driver assists**.
+The chase camera orbits the car's center and looks down 10° by default, plus the pack's camera angle. Ground camera offsets are saved independently. Resetting them affects only this page. Adjust drift follow and dynamic zoom under **Camera & HUD**.
 
 </details>
 
@@ -149,6 +151,8 @@ Official vehicle packs declare `drivetrain` inside `ground`. For front- or rear-
 
 ## Aerobatics
 
+The new FlyMe flight model carries angular momentum after release. Simple flight assist reduces corrections earlier as you approach level flight. Use an aerobatic wing for sustained inverted flight. A cruiser can still stall at negative angles of attack.
+
 **Fixed-wing assist in 3.1.9** With Simple flight assist on, releasing the controls levels the wings upright or inverted. On aircraft with full roll authority, roll at least 95° in either direction and release to settle upside down. Keep rolling until the bank angle is within 85° of upright and release to return upright. Between 85° and 95°, the assist keeps its previous target.
 
 In either orientation, the assist leaves pitch alone within 15° of cruise trim and gently corrects steeper angles to the nearest edge of that range. At default trim, releasing at 10° nose-up leaves pitch alone, while releasing at 25° nose-up brings the nose back to about 15° up. The assist does not hold altitude.
@@ -191,7 +195,7 @@ Take off manually. Once upright and airborne, engage hover. After a small moveme
 
 ### Droplet starship
 
-Install the Droplet pack (`aerobatics:droplet`) in `config/flymetothemcoo/packs` on the server. The **Starship** tab has separate switches for aerobatics, tethered steering, automatic banking, roll recovery, the tether reticle, camera motion, and speed-based FOV. All are on by default. Disable tethered steering for direct mouse control.
+Install the Droplet pack (`aerobatics:droplet`) in `config/flymetothemcoo/packs` on the server. On **Starship**, toggle acrobatic controls at the top right. Under **Controls**, adjust tethered steering, automatic banking and roll recovery. Under **Camera & HUD**, toggle the reticle, camera motion and speed-based FOV. All are on by default. Disable tethered steering for direct mouse control.
 
 | Action in aerobatics mode | Keyboard and mouse | Controlify |
 | --- | --- | --- |
@@ -206,6 +210,8 @@ Install the Droplet pack (`aerobatics:droplet`) in `config/flymetothemcoo/packs`
 
 **Inertial coast** requires [FlyMe support](https://github.com/McooServers/FlyMetotheMcoo/pull/15) on both client and server. Release thrust, lift and strafe, then hold C or Y to turn the nose while keeping your current trajectory. Release to ease back toward the previous cruise target. Thrust, braking, translation and boost take priority. Older FlyMe versions keep cruise active.
 
+**If telemetry drops** during coast or within a second of release, Jagger hands back control and the camera. It can resume the previous forward cruise target if fresh data returns within both five ticks and 300 ms of losing control, with the same pilot still aboard the same ship. Holding coast preserves the current velocity. Braking, applying thrust, opening a menu, losing focus or timing out cancels recovery.
+
 From 3.1.11, automatic banking increases with speed and inherits your previous roll recovery setting on upgrade. You can toggle the two assists separately. Camera motion and speed-based FOV (up to +6°) also have independent switches.
 
 **Automatic landing** is available within 10 blocks of the ground by default. With the ship upright and tilted no more than 30°, hold Left Ctrl (X on a controller) for half a second, then release. The ship brakes, levels out, and descends. Press Space (A) to cancel. The system needs to detect ground below you. Set the activation height from 0 to 32 blocks, with 0 disabling automatic landing.
@@ -217,7 +223,7 @@ From 3.1.11, automatic banking increases with speed and inherits your previous r
 
 In standard mode, use Space / Shift for altitude, W / S for forward and reverse, A / D for yaw, and Z / C to strafe. On a controller, use the left stick for forward and reverse and yaw, and RT / LT for altitude.
 
-In aerobatics mode, press Z to translate along the ship's axes. W/S move up and down, A/D move sideways. Press Z again to exit. The old keyboard B and separate strafe bindings were removed. Rebind custom controls under Starship. Hold Alt to look around as the camera rolls with the ship.
+In aerobatics mode, press Z to translate along the ship's axes. W/S move up and down, A/D move sideways. Press Z again to exit. The old keyboard B and separate strafe bindings were removed. Rebind custom controls under **Starship → Keys & controller**. Hold Alt to look around as the camera rolls with the ship.
 
 Standard mode brakes when you release thrust. Climbing and descending add up to 6° of pitch, while turning and strafing together add up to 12° of bank. Forward thrust stays horizontal.
 
@@ -237,7 +243,7 @@ Boost pulls the third-person camera back another 3.5 blocks. Models can read `va
 
 ### How do I open settings or fix a key conflict?
 
-Under Minecraft's **Options → Controls → Key Binds**, find **Mcoo Like Jagger** and assign **Open settings** and **Toggle aerobatics**. Both start unbound. In Jagger settings, Esc cancels rebinding, Delete clears a binding, and a red exclamation mark flags a conflict. Remap controller actions in Controlify.
+Under Minecraft's **Options → Controls → Key Binds**, find **Mcoo Like Jagger** and assign **Open settings** and **Toggle aerobatics**. Both start unbound. In **Keys & controller**, Esc cancels rebinding, Delete clears a binding, and a red exclamation mark flags a conflict. Remap controller actions in Controlify.
 
 ### Why are ABS and TCS missing?
 
@@ -300,11 +306,13 @@ Use JDK 25, Gradle 9.9.3, and the named Minecraft 26.2 client classes. Game and 
 For a fresh checkout, collect the following files in one directory.
 
 - `fabric-api-0.159.0+26.2.jar` for compilation. Players can keep newer compatible versions for the same Minecraft release.
-- `hiore-26.53.62+26.2.jar` for compilation ([HiOre source](https://github.com/GeminiAlpha-1/HiOre/tree/ad3313970f25fe7c2897e8c5668644582d1822c9)). Newer test replays also need `hiore-26.56.79+26.2.jar` in the dependency directory or client mods folder. Install only the newer one in the game.
+- [HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) (`hiore2.0-26.70.98+26.2.jar`). Install one version of HiOre in the game.
 - `flymetothemcoo-26.76.147+26.2.jar` and legacy PR build `flymetothemcoo-26.69.135+26.2.jar`. Matching `-standalone.jar` or `flymetothemcoo-api-<version>.jar` files also work. The two APIs compile separately. Install only one FlyMe build in the game.
 - A [Controlify](https://github.com/isXander/Controlify) JAR with `controlify` and `26.2` in its filename and internal version `4.1.0+mc26.2`.
 
 Run `python tools/prepare.py "<path to .minecraft>" "<dependency directory>"` with Python 3. This targets `versions/26.2-Fabric 0.19.3` on Windows x64 and extracts both APIs. Add `--test-assets` to copy local assets and generate test packs.
+
+With Git, Node.js and npm installed, run `./tools/prepare-ui.ps1` once at the repository root. It prepares the matching HiOre Vue compiler and locked dependencies in `.sandbox`. Gradle compiles `src/main/vue/ControlPanel.vue` to Java. Players do not need Node.js.
 
 Once the workspace is ready, run the following in PowerShell.
 
@@ -328,7 +336,7 @@ Start in `src/main/java/dev/mcoo/aerobatics`. The original package name preserve
 | Controller actions and input layers | `integration/ControlifyCompat.Action`. Lowercase enum names are persistent IDs. Check translations and default mappings together |
 | Flight | `integration/FlightProvider` manages control, mouse input, and the camera. Each tick it passes a `FlightFrame` to `AircraftControls`, `HelicopterControls`, or `SpaceshipControls` in `control/` |
 | Driving | `integration/GroundProvider` connects to FlyMe. `control/RoadControl` handles assists and gears. `integration/GroundCamera` handles the camera |
-| Settings, bindings, and garage | `ui/AerobaticsScreen` handles navigation and saving. See `FlightPage`, `GroundPage`, `GaragePage`, and `BindingEditor` for controls |
+| Settings, bindings, and garage | `src/main/vue/ControlPanel.vue` defines the layout. `ui/HiOreHub` registers the launcher and transparent SVG. `ui/AerobaticsScreen` handles navigation and saving. See `FlightPage`, `GroundPage`, `CameraPage`, `GaragePage` and `BindingEditor` for controls |
 | HUD and reticle | `ui/FlightHud` and `ui/RacingHud` read controller snapshots |
 | Settings compatibility | `config/Settings` holds current values, `RoadSetup` maps legacy vehicle fields, and `SettingsStore` handles persistence. Run `settingsTest` after changes |
 | FlyMe compatibility | `integration/FlyMeCapabilities` detects features. Keep legacy PR signatures in `PreviewApi` under `src/preview` |

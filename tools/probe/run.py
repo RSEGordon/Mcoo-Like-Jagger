@@ -5,6 +5,7 @@ import io, json, os, re, shutil, subprocess, sys, time, zipfile
 root = Path(__file__).resolve().parents[2]
 lab = root/'.sandbox'
 template = lab/'game'
+public_packs = Path(os.getenv('LAB_PACKS', lab/'deps/public-example-packs.zip'))
 jdk = Path(os.environ['JAVA_HOME'])
 runtime = lab/'runtime'
 # Keep the test runtime separate from all launchers and IDE processes.
@@ -14,6 +15,33 @@ for subdir in ('bin','lib','conf','legal'):
 launcher = runtime/'bin/AeroLab.exe'
 if not launcher.exists():
     shutil.copyfile(runtime/'bin/java.exe',launcher)
+
+def has_aero(host):
+    status = 'dev/flymetothemcoo/api/AeroStatus.class'
+    with zipfile.ZipFile(host) as jar:
+        if status in jar.namelist():
+            return True
+        for name in jar.namelist():
+            if name.startswith('META-INF/jars/flymetothemcoo-api-') and name.endswith('.jar'):
+                with zipfile.ZipFile(io.BytesIO(jar.read(name))) as api:
+                    return status in api.namelist()
+    return False
+
+def stage_airframe(archive, loop):
+    # The generated legacy fixture infers a sightseeing wing which stalls
+    # inverted. For sustained aerobatics use FlyMe's actual AEROBATIC preset.
+    with zipfile.ZipFile(archive) as src:
+        files = {n: src.read(n) for n in src.namelist()}
+    aircraft = json.loads(files['vehicle.json'])
+    aircraft['physics'] = {'aero': {'profile': 'AEROBATIC'}}
+    if loop:
+        aircraft['properties']['engineSpeed'] = .07
+    files['vehicle.json'] = json.dumps(aircraft).encode()
+    with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as dst:
+        for name, data in files.items():
+            dst.writestr(name, data)
+    print('Lab airframe: AEROBATIC, engineSpeed', aircraft['properties']['engineSpeed'], flush=True)
+
 for profile in sys.argv[1:]:
     if not re.fullmatch('[a-z_]+',profile):
         raise ValueError(profile)
@@ -24,13 +52,18 @@ for profile in sys.argv[1:]:
     guest = profile in ('legacy_guest', 'baseline_guest')
     legacy = host or guest
     shutil.copytree(template/'mods',game/'mods',
-                    ignore=shutil.ignore_patterns('fabric-api-*.jar','flymetothemcoo-*.jar'))
+                    ignore=shutil.ignore_patterns('fabric-api-*.jar','flymetothemcoo-*.jar','hiore*.jar'))
     active_fly = os.getenv('LAB_CAMERA_FLY', '9')
     if profile in ('jet','reheat','legacy_jet','official_tune'):
         active_fly = '9'
     api_version = {'5': '0.160.0', '6': '0.161.0', '7': '0.161.0', '8': '0.161.0', '9': '0.161.0'}.get(active_fly, '0.159.0') if not legacy else '0.159.0'
     api_version = os.getenv('LAB_FABRIC_API', api_version)
     fabric_api = (lab/'deps' if api_version == '0.161.0' else template/'mods')/f'fabric-api-{api_version}+26.2.jar'
+    if os.getenv('LAB_FABRIC_API_JAR'):
+        fabric_api = Path(os.environ['LAB_FABRIC_API_JAR'])
+        with zipfile.ZipFile(fabric_api) as jar:
+            if json.loads(jar.read('fabric.mod.json'))['id'] != 'fabric-api':
+                raise ValueError('Expected the Fabric API jar')
     shutil.copyfile(fabric_api,game/'mods'/fabric_api.name)
     if profile == 'baseline_host':
         fly = template/'mods/flymetothemcoo-26.37.69+26.2.aerobatics.2-standalone.jar'
@@ -74,34 +107,47 @@ for profile in sys.argv[1:]:
         fly = lab/'spin/flymetothemcoo-26.70.137+26.2-spin-only-lab.jar'
     elif surface and profile != 'gravel_stock':
         fly = lab/'spin/flymetothemcoo-26.70.137+26.2-surface-lab.jar'
-    if fly.name.startswith('flymetothemcoo-26.76.'):
-        for old in (game/'mods').glob('hiore-*.jar'):
-            old.unlink()
-        shutil.copy2(lab/'deps/hiore-26.56.79+26.2.jar', game/'mods')
     if profile in ('bank_look','plane_feel','body_loop','heli_feel','heli_roll','heli_rescue','heli_collective','heli_pad') and os.getenv('LAB_CAMERA_MODS'):
         mods = Path(os.environ['LAB_CAMERA_MODS'])
         fly, = mods.glob('flymetothemcoo-26.*.jar')
-        hiore, = mods.glob('hiore-26.*.jar')
-        for old in (game/'mods').glob('hiore-*.jar'):
-            old.unlink()
-        shutil.copyfile(hiore,game/'mods'/hiore.name)
-    if profile in ('ship_coast','ship_fallback','starship','droplet_pad','ship_ui') and os.getenv('LAB_SHIP_FLY'):
+    if (profile.startswith('ship_') or profile in ('starship','droplet_pad')) and os.getenv('LAB_SHIP_FLY'):
         fly = Path(os.environ['LAB_SHIP_FLY'])
+    fly = Path(os.getenv('LAB_FLY', fly))
+    hiore = Path(os.getenv('LAB_HIORE', lab/'deps/hiore2.0-26.70.98+26.2.jar'))
+    with zipfile.ZipFile(hiore) as jar:
+        if json.loads(jar.read('fabric.mod.json'))['id'] != 'hiore':
+            raise ValueError(f'Wrong HiOre jar: {hiore}')
+    shutil.copyfile(hiore,game/'mods'/hiore.name)
+    if profile == 'hub' and os.getenv('LAB_CLAIR'):
+        clair = Path(os.environ['LAB_CLAIR'])
+        with zipfile.ZipFile(clair) as jar:
+            if json.loads(jar.read('fabric.mod.json'))['id'] != 'clair_de_mcoo':
+                raise ValueError('Expected the Clair de Mcoo jar')
+        shutil.copyfile(clair, game/'mods'/clair.name)
+    print('Dependencies:',fly.name,hiore.name,flush=True)
     shutil.copyfile(fly,game/'mods'/fly.name)
     shutil.copytree(template/'config',game/'config')
+    if profile in ('plane_feel', 'body_loop') and has_aero(fly):
+        stage_airframe(game/'config/flymetothemcoo/packs/airplane.zip', profile == 'body_loop')
     drift_spin = os.getenv('LAB_DRIFT_SPIN', 'true' if profile == 'spin' or profile.startswith('spin_') else '')
     if drift_spin in ('true', 'false'):
         (game/'config/flymetothemcoo/server.json').write_text(json.dumps({'driftSpin': drift_spin == 'true'}))
     if turning or profile in ('pedals','workshop','workshop_awd','spin','power_drift','handbrake_drift','race_hud','wheel_assists','countersteer') or surface:
-        with zipfile.ZipFile(lab/'deps/public-example-packs.zip') as packs:
-            pack_name, = [n for n in packs.namelist() if '野马65' in n]
+        with zipfile.ZipFile(public_packs) as packs:
+            pack_name, = [n for n in packs.namelist() if '野马65' in n and n.endswith('.zip')]
             vehicle = game/'config/flymetothemcoo/packs'/Path(pack_name).name
             data = packs.read(pack_name)
             if profile in ('workshop_awd', 'spin_fwd', 'spin_awd'):
                 # Only mutate the disposable test instance, never the distributed pack.
                 layout = b'"layout": "FWD"' if profile == 'spin_fwd' else b'"layout": "AWD", "front_torque_ratio": 0.45'
                 if profile.startswith('spin_'):
-                    vehicle = vehicle.with_name(vehicle.name.replace('_v1.1.0.zip','_v1.1.1.zip'))
+                    with zipfile.ZipFile(io.BytesIO(data)) as src:
+                        original = json.loads(src.read('manifest.json'))['version']
+                    prefix, patch = original.rsplit('.',1)
+                    revision = f'{prefix}.{int(patch)+1}'
+                    if not vehicle.name.endswith(f'_v{original}.zip'):
+                        raise ValueError('Mustang filename and metadata disagree')
+                    vehicle = vehicle.with_name(vehicle.name.replace(f'_v{original}.zip',f'_v{revision}.zip'))
                 with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(vehicle,'w') as dst:
                     for name_in_pack in src.namelist():
                         value = src.read(name_in_pack)
@@ -110,8 +156,7 @@ for profile in sys.argv[1:]:
                             value = value.replace(b'"layout": "RWD"', layout)
                         if name_in_pack == 'manifest.json' and profile.startswith('spin_'):
                             manifest = json.loads(value)
-                            assert manifest['version']=='1.1.0' and vehicle.name.endswith('_v1.1.1.zip')
-                            manifest['version']='1.1.1'
+                            manifest['version']=revision
                             value=json.dumps(manifest,ensure_ascii=False).encode('utf8')
                         dst.writestr(name_in_pack,value)
             else:
@@ -134,8 +179,15 @@ for profile in sys.argv[1:]:
     if profile in ('jet','reheat'):
         for pack in (root/'dist/fly-26.50.100/packs').glob('*.zip'):
             shutil.copy(pack,game/'config/flymetothemcoo/packs')
-    if profile in ('droplet', 'droplet_speed', 'droplet_pad', 'camera_roll','starship','ship_coast','ship_fallback','reticle'):
-        shutil.copyfile(lab/'packs/droplet.zip', game/'config/flymetothemcoo/packs/droplet.zip')
+    if profile.startswith('ship_gap') or profile in ('droplet', 'droplet_speed', 'droplet_pad', 'camera_roll','starship','ship_coast','ship_fallback','reticle'):
+        destination = game/'config/flymetothemcoo/packs/droplet.zip'
+        if os.getenv('LAB_PUBLIC_DROPLET') == '1':
+            with zipfile.ZipFile(public_packs) as packs:
+                droplet, = [n for n in packs.namelist() if '水滴' in n and n.endswith('.zip')]
+                destination.write_bytes(packs.read(droplet))
+                print('Lab pack:', droplet, flush=True)
+        else:
+            shutil.copyfile(lab/'packs/droplet.zip', destination)
     if profile in ('seat', 'burnout', 'road_camera', 'mustang', 'mustang_old', 'counter'):
         shutil.copyfile(lab/'packs/race-seat.zip',game/'config/flymetothemcoo/packs/race-seat.zip')
     if profile in ('heli_collective','heli_pad'):
@@ -198,15 +250,22 @@ for profile in sys.argv[1:]:
         hud.mkdir(exist_ok=True)
         (hud/'displays.json5').write_text('{"notFlyingNoElytra":{"showAttitude":"HORIZON_AND_LADDER"}}')
     w, h = (int(v) for v in os.getenv('LAB_SIZE','854x480' if legacy else '1280x768').split('x'))
-    (game/'options.txt').write_text(f'''version:4900
+    distance = int(os.getenv('LAB_DISTANCE', '4'))
+    simulation = int(os.getenv('LAB_SIMULATION_DISTANCE', '5'))
+    if not 2 <= distance <= 32 or not 5 <= simulation <= 32:
+        raise ValueError('LAB_DISTANCE must be 2..32 and LAB_SIMULATION_DISTANCE must be 5..32')
+    # MC 26.2 applies Fancy (16/12) on first launch unless the preset is
+    # explicitly Custom. Keep the requested distances in the disposable client.
+    (game/'options.txt').write_text(f'''version:4903
 fullscreen:false
 onboardAccessibility:false
 tutorialStep:none
 skipMultiplayerWarning:true
-lang:zh_cn
+lang:{os.getenv('LAB_LANG','zh_cn')}
 pauseOnLostFocus:false
-renderDistance:4
-simulationDistance:5
+graphicsPreset:"custom"
+renderDistance:{distance}
+simulationDistance:{simulation}
 maxFps:{20 if legacy else 30}
 enableVsync:false
 soundCategory_master:0.0
@@ -219,14 +278,20 @@ overrideHeight:{h}
         'WINDIR','SYSTEMROOT','SYSTEMDRIVE','COMSPEC','PATH','PATHEXT','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS'}}
     env.update(ALSOFT_DRIVERS='null',TEMP=str(lab/'temp'),TMP=str(lab/'temp'),
                APPDATA=str(game),LOCALAPPDATA=str(game),USERPROFILE=str(lab/'home'))
-    command = [str(launcher),'-Xms384m','-Xmx2304m','-XX:ActiveProcessorCount=3',
+    cpus = int(os.getenv('LAB_CPUS', '3'))
+    if not 2 <= cpus <= 8:
+        raise ValueError('LAB_CPUS must be between 2 and 8')
+    heap = int(os.getenv('LAB_HEAP_MB', '2304'))
+    if not 2048 <= heap <= 6144:
+        raise ValueError('LAB_HEAP_MB must be between 2048 and 6144')
+    command = [str(launcher),'-Xms384m',f'-Xmx{heap}m',f'-XX:ActiveProcessorCount={cpus}',
         '-Dstdout.encoding=UTF-8','-Dstderr.encoding=UTF-8',
         '-Djava.awt.headless=true','-Djava.net.useSystemProxies=false','-Djdk.net.hosts.file='+str(game/'offline.hosts'),
         '-Duser.home='+str(lab/'home'),'-Djava.io.tmpdir='+str(lab/'temp'),
         '-Dorg.lwjgl.system.SharedLibraryExtractPath='+str(lab/'temp/natives'),
         '--enable-native-access=ALL-UNNAMED','-Dflymetothemcoo.devHooks=true','-Dlab.profile='+profile,
         '-Dlab.exchange='+os.getenv('LAB_EXCHANGE',''), '-Dlab.ice='+os.getenv('LAB_ICE','false'),
-        '-Dlab.record='+os.getenv('LAB_RECORD','false'),
+        '-Dlab.record='+os.getenv('LAB_RECORD','false'),f'-Dlab.distance={distance}',f'-Dlab.simulation={simulation}',
         '-cp',str(lab/'lib/*'),'net.fabricmc.loader.impl.launch.knot.KnotClient',
         '--username','AeroGuest' if guest else 'AeroLab','--uuid','f0a1ddc4-29fa-3027-a128-c46d3cbe90d3' if guest else '992755df-aee7-41b6-b911-30289781b9ee',
         '--accessToken','0','--version','26.2','--gameDir',str(game),'--assetsDir',str(lab/'assets'),
@@ -235,6 +300,10 @@ overrideHeight:{h}
         if not os.getenv('LAB_EXCHANGE'):
             raise ValueError('Use legacy.py for the isolated loopback pair')
         command.remove('--disableMultiplayer')
+    if os.getenv('LAB_TIMING') == '1':
+        command[1:1] = ['-Dlab.timing=true','-Xlog:gc,safepoint:file=timing.log:time,uptime,level,tags']
+    if os.getenv('LAB_ZGC') == '1':
+        command[1:1] = ['-XX:+UseZGC']
     print('Run:',name,flush=True)
     log = game/'client.log'
     with log.open('w',encoding='utf-8') as dest:
@@ -250,6 +319,7 @@ overrideHeight:{h}
     out = log.read_text(encoding='utf-8',errors='replace')
     print('Lab exit',code,flush=True)
     print('\n'.join(l for l in out.splitlines() if '[LAB]' in l)[-1600:],flush=True)
-    if code or '[LAB] complete' not in out or '[LAB] FAILED' in out or 'GLFW_VISIBLE=0' not in out:
+    if (code or f'[LAB] complete {profile}' not in out or '[LAB] FAILED' in out
+            or 'GLFW_VISIBLE=0' not in out or '[LAB] world loaded, virtual focus=true' not in out):
         print(out[-3500:],flush=True)
         raise SystemExit(1)

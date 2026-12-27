@@ -1,1 +1,7 @@
+pluginManagement {
+    // Build HiOre's Vue compiler from the same release as the client API.
+    def hiore = providers.gradleProperty('hioreSource').getOrElse('.sandbox/hiore2/HiOre-26.70.98')
+    includeBuild(new File(file(hiore), 'tools/hiore-vue-plugin'))
+}
+
 rootProject.name = 'mcoo-like-jagger'

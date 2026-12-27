@@ -2,7 +2,6 @@ package dev.mcoo.aerobatics.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.hiore.adapter262.Fabric26KeybindBridge;
-import dev.hiore.components.ComponentContext;
 import dev.hiore.components.KeyConflictPolicy;
 import dev.hiore.components.LiteralText;
 import dev.hiore.components.OreKeybind;
@@ -11,6 +10,7 @@ import dev.hiore.components.platform.IKeybindBridge;
 import dev.hiore.theme.TypeRole;
 import dev.mcoo.aerobatics.AerobaticsClient;
 import java.util.List;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -24,15 +24,13 @@ import static dev.mcoo.aerobatics.ui.AerobaticsScreen.*;
 
 /** Owns capture, conflict policy and display names for one page. */
 final class BindingEditor {
-    private final AerobaticsScreen screen;
     private final List<KeyMapping> bindings;
     private final OreKeybind[] keyFields;
     private final boolean heli, ship, road;
     private boolean showingCaptureHint;
     private OreLabel hint;
 
-    BindingEditor(AerobaticsScreen screen, Page page) {
-        this.screen = screen;
+    BindingEditor(Page page) {
         var controls = AerobaticsClient.controls();
         bindings = switch (page) {
             case FLIGHT -> controls.flight.all;
@@ -59,9 +57,30 @@ final class BindingEditor {
         if (index >= 0) keyFields[index].keyPressed(GLFW.GLFW_KEY_ESCAPE, 0);
     }
 
-    void build(ComponentContext context) {
+    void build(Panel body, OreLabel hint) {
+        this.hint = hint;
+        var keyboard = body.card(0, 0, 334, 298);
+        keyboard.heading("bindings");
+        keyboard.button(tr("reset_keys"), 224, 12, 94, () -> {
+            if (capturing() >= 0) return;
+            for (KeyMapping mapping : bindings) mapping.setKey(mapping.getDefaultKey());
+            saveBindings();
+        });
+        keyboard.rule(16, 41, 302);
+        for (int i = 0; i < bindings.size(); i++) {
+            var mapping = bindings.get(i);
+            int x = 16 + 156 * (i % 2), top = 52 + 48 * (i / 2);
+            keyboard.label(name(mapping), TypeRole.BODY, x, top, 146);
+            OreKeybind field = new OreKeybind(keyboard.components(), KeyConflictPolicy.WARN);
+            keyFields[i] = keyboard.put(field, x, top + 16, 146, 21);
+            field.setOnChanged(code -> {
+                mapping.setKey(code == GLFW.GLFW_KEY_DELETE ? InputConstants.UNKNOWN
+                        : InputConstants.Type.KEYSYM.getOrCreate(code));
+                saveBindings();
+            });
+        }
         if (road) {
-            screen.button(tr("swap_brakes"), RIGHT, 304, 280, () -> {
+            keyboard.button(tr("swap_brakes"), 16, 255, 302, () -> {
                 if (capturing() >= 0) return;
                 var keys = AerobaticsClient.controls().ground;
                 var original = KeyMappingHelper.getBoundKeyOf(keys.handbrake);
@@ -70,23 +89,16 @@ final class BindingEditor {
                 saveBindings();
             });
         }
-        screen.label(tr("bindings"), TypeRole.HEADING, RIGHT, 131, 170);
-        screen.button(tr("reset_keys"), 486, 129, 98, () -> {
-            for (KeyMapping mapping : bindings) mapping.setKey(mapping.getDefaultKey());
-            saveBindings();
-        });
-        for (int i = 0; i < bindings.size(); i++) {
-            var mapping = bindings.get(i);
-            int x = RIGHT + 146 * (i % 2), top = 158 + (road ? 35 : ROW) * (i / 2);
-            screen.label(name(mapping), TypeRole.BODY, x, top, 134);
-            OreKeybind field = new OreKeybind(context, KeyConflictPolicy.WARN);
-            keyFields[i] = screen.put(field, x, top + 13, 134, 19);
-            field.setOnChanged(code -> {
-                mapping.setKey(code == GLFW.GLFW_KEY_DELETE ? InputConstants.UNKNOWN
-                        : InputConstants.Type.KEYSYM.getOrCreate(code));
-                saveBindings();
-            });
+        var pad = body.card(346, 0, 230, 298);
+        pad.heading("controller");
+        String prefix = road ? "pad_road_" : ship ? "star_pad_" : heli ? "heli_pad_" : "flight_pad_";
+        for (int i = 0; i < 6; i++) {
+            int top = 44 + i * 33;
+            pad.rule(16, top - 4, 198);
+            pad.label(tr(prefix + i), TypeRole.BODY, 16, top + 6, 198);
         }
+        pad.note(tr(FabricLoader.getInstance().isModLoaded("controlify") ? "pad_hint" : "pad_install"), 16, 251, 198, 3);
+        refreshBindings();
     }
 
     // OreKeybind displays key symbols. Reserve negative codes below UNKNOWN for the
@@ -119,22 +131,25 @@ final class BindingEditor {
     }
 
     // Deliver navigation keys to the field before the surrounding scene handles them.
-    void bindInput() {
-        ScreenKeyboardEvents.allowKeyPress(screen).register((screen, event) -> {
-            int index = capturing();
+    static void bindInput(AerobaticsScreen owner, Supplier<BindingEditor> active) {
+        // These hooks live as long as the screen. Fetch the editor for the *current* Vue slot.
+        ScreenKeyboardEvents.allowKeyPress(owner).register((screen, event) -> {
+            var editor = active.get();
+            int index = editor.capturing();
             if (index < 0) return true;
             if (event.key() == GLFW.GLFW_KEY_UNKNOWN) {
-                assignOther(index, InputConstants.getKey(event));
+                editor.assignOther(index, InputConstants.getKey(event));
             } else {
-                keyFields[index].keyPressed(event.key(), event.modifiers());
-                if (event.key() == GLFW.GLFW_KEY_ESCAPE) refreshBindings();
+                editor.keyFields[index].keyPressed(event.key(), event.modifiers());
+                if (event.key() == GLFW.GLFW_KEY_ESCAPE) editor.refreshBindings();
             }
             return false;
         });
-        ScreenMouseEvents.allowMouseClick(screen).register((screen, event) -> {
-            int index = capturing();
+        ScreenMouseEvents.allowMouseClick(owner).register((screen, event) -> {
+            var editor = active.get();
+            int index = editor.capturing();
             if (index < 0) return true;
-            assignOther(index, InputConstants.Type.MOUSE.getOrCreate(event.button()));
+            editor.assignOther(index, InputConstants.Type.MOUSE.getOrCreate(event.button()));
             return false;
         });
     }
@@ -142,11 +157,6 @@ final class BindingEditor {
     private void saveBindings() {
         KeyMapping.resetMapping();
         Minecraft.getInstance().options.save();
-        refreshBindings();
-    }
-
-    void showHint(OreLabel hint) {
-        this.hint = hint;
         refreshBindings();
     }
 
@@ -160,7 +170,7 @@ final class BindingEditor {
             keyFields[i].setKeyCode(bound.getType() == InputConstants.Type.KEYSYM ? bound.getValue() : -2 - i);
             keyFields[i].setConflict(conflict != null);
         }
-        String guidance = tr(heli ? "heli_hint" : ship ? "star_hint" : road ? "road_hint" : FabricLoader.getInstance().isModLoaded("controlify") ? "pad_hint" : "hint");
+        String guidance = tr("binding_help");
         showingCaptureHint = capturing() >= 0;
         hint.setText(new LiteralText(showingCaptureHint ? tr("listen") : warning == null ? guidance : warning));
     }
