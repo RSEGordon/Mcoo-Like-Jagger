@@ -292,7 +292,7 @@ FlightAssistant Continued 3.2.0 的水平仪和俯仰梯在特技接管期间使
 
 ## 开发与测试
 
-[测试记录](TESTING.md) · [FlyMe 实验说明](tools/probe/FLYME-LAB.md) · [许可证](LICENSE) · [第三方组件](NOTICE)
+[开发参考与文献](REFERENCE.md) · [测试记录](TESTING.md) · [FlyMe 实验说明](tools/probe/FLYME-LAB.md) · [许可证](LICENSE) · [第三方组件](NOTICE)
 
 <details>
 <summary>从源码构建与准备依赖</summary>

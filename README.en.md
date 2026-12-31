@@ -296,7 +296,7 @@ First person aligns with the nose. Fixed-wing free look allows ±90° of pitch. 
 
 ## Development and testing
 
-[Test notes](TESTING.md) · [FlyMe experiments](tools/probe/FLYME-LAB.md) · [License](LICENSE) · [Third-party notices](NOTICE)
+[Development references (中文)](REFERENCE.md) · [Test notes](TESTING.md) · [FlyMe experiments](tools/probe/FLYME-LAB.md) · [License](LICENSE) · [Third-party notices](NOTICE)
 
 <details>
 <summary>Build from source and prepare dependencies</summary>
