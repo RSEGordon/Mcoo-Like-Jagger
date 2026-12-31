@@ -94,7 +94,26 @@ public final class RoadControlTest {
         assert RoadControl.stick(.08f,0,20,32)==0;
         assert RoadControl.stick(1,0,20,32)==1;
         assert RoadControl.stick(.4f,0,30,32)>RoadControl.stick(.4f,0,0,32);
+        recoveryDownshift();
         System.out.println("Road assists, missing telemetry, manual shift protection, AT and steering passed");
+    }
+
+    private static void recoveryDownshift() {
+        var cfg = new Settings();
+        cfg.roadTcs = false;
+        var road = new RoadControl();
+        road.step(cfg,"RACE",55,55,0,true,1,0,0,false,false,false,0,0,false);
+        assert road.gear()==6;
+        for (int t=0; t<60; t++) {
+            road.step(cfg,"RACE",55,0,8,45,true,1,0,0,false,false,false,.3f,1,true,true);
+            assert road.gas > .9f : "recovery downshift must not cut throttle";
+        }
+        assert road.gear()==1 : "spun car must step down from a stale high gear";
+        road.reset();
+        road.step(cfg,"RACE",55,55,0,true,1,0,0,false,false,false,0,0,false);
+        for (int t=0; t<60; t++)
+            road.step(cfg,"RACE",55,0,8,45,true,1,0,0,false,false,false,.3f,0,false,true);
+        assert road.gear()==1 : "low-speed drift must also leave a stale high gear";
     }
 
     private static void poweredSpinRpm() {

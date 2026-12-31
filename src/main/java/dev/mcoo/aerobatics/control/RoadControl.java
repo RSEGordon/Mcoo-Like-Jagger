@@ -78,17 +78,29 @@ public final class RoadControl {
     public void step(Settings cfg, String profile, float top, float speed, float slip, boolean grounded,
                      float throttle, float brake, float steer, boolean hand, boolean up, boolean down,
                      float wheelSpin, float skid) {
-        step(cfg, profile, top, speed, slip, grounded, throttle, brake, steer, hand, up, down, wheelSpin, skid, false);
+        step(cfg, profile, top, speed, Math.abs(speed), slip, grounded, throttle, brake, steer, hand, up, down, wheelSpin, skid, false);
     }
 
     public void step(Settings cfg, String profile, float top, float speed, float slip, boolean grounded,
                      float throttle, float brake, float steer, boolean hand, boolean up, boolean down,
                      float wheelSpin, float skid, boolean spinning) {
+        step(cfg, profile, top, speed, Math.abs(speed), slip, grounded, throttle, brake, steer, hand, up, down, wheelSpin, skid, spinning, false);
+    }
+
+    public void step(Settings cfg, String profile, float top, float speed, float motionSpeed, float slip, boolean grounded,
+                     float throttle, float brake, float steer, boolean hand, boolean up, boolean down,
+                     float wheelSpin, float skid, boolean spinning) {
+        step(cfg, profile, top, speed, motionSpeed, slip, grounded, throttle, brake, steer, hand, up, down, wheelSpin, skid, spinning, false);
+    }
+
+    public void step(Settings cfg, String profile, float top, float speed, float motionSpeed, float slip, boolean grounded,
+                     float throttle, float brake, float steer, boolean hand, boolean up, boolean down,
+                     float wheelSpin, float skid, boolean spinning, boolean recovery) {
         float previousSteer = steering;
         gas=throttle; pressure=brake; steering=steer;
         abs=tcs=esc=counter=limiting=false;
-        boolean forward=grounded && speed>2 && !hand;
-        if (cfg.roadAbs && forward && brake>.05f && skid>=0) {
+        boolean moving=grounded && motionSpeed>2 && !hand;
+        if (cfg.roadAbs && moving && brake>.05f && skid>=0) {
             // One short pressure release per skid. Repeated samples of the same
             // 10 Hz wheel frame must not compound into a near-total brake cut.
             brakeScale=skid>.18f ? .48f : Math.min(1,brakeScale+.18f);
@@ -103,11 +115,11 @@ public final class RoadControl {
         } else driveScale=1;
         float risk=Math.abs(slip)+Math.clamp((Math.abs(slip)-previousSlip)*2,0,9);
         previousSlip=Math.abs(slip);
-        if (forward && cfg.roadEsc && Math.abs(slip)>5 && risk>7 && gas>0) {
+        if (moving && cfg.roadEsc && Math.abs(slip)>5 && risk>7 && gas>0) {
             gas*=Math.clamp(1-(risk-7)/13,0,1);
             esc=true;
         }
-        if (forward && cfg.counterAssist && Math.abs(slip)>18) {
+        if (moving && cfg.counterAssist && Math.abs(slip)>18) {
             float correction=Math.min(.55f,(Math.abs(slip)-18)/48);
             float sign=Math.signum(slip);
             if (steer*sign<correction) {
@@ -118,7 +130,7 @@ public final class RoadControl {
 
         // Bound a stick flick or combined assist only while adding opposite lock.
         // Never delay releasing the correction, including when the driver lifts the stick.
-        if (grounded && speed > 2 && Math.abs(slip) > 8 && steering * slip > 0) {
+        if (grounded && motionSpeed > 2 && Math.abs(slip) > 8 && steering * slip > 0) {
             float sign = Math.signum(slip);
             float before = previousSteer * sign;
             float limit = before < 0 ? Math.min(0, before + PilotAxes.UNWIND_STEP) : before + PilotAxes.COUNTER_RAMP;
@@ -157,13 +169,17 @@ public final class RoadControl {
         if (cooldown>0) cooldown--;
         if (!spinning && (speed<-.3f || (!cfg.manualGears && speed<.5f))) gear=0;
         int target=gear;
+        boolean recoveryShift = recovery && !hand && throttle>.05f
+                && motionSpeed>2 && Math.abs(speed)<Math.min(top*.5f,15f);
         if (cfg.manualGears && shifting==0 && speed>=-.3f) {
             if (changeUp && gear+1<box.limits.length) target++;
             if (changeDown && gear>0 && fraction<=box.limits[gear-1]) target--;
-        } else if (!cfg.manualGears && cooldown==0 && grounded && !hand && Math.abs(slip)<12
+        } else if (!cfg.manualGears && cooldown==0 && grounded && !hand && (Math.abs(slip)<12 || recoveryShift)
                 && !(throttle>.05f && brake>.05f)) {
-            if (gear+1<box.limits.length && driveFraction>=box.limits[gear]*(.76f+.19f*throttle)) target++;
-            else if (gear>0 && !detached && driveFraction<box.limits[gear-1]*(throttle>.85f?.72f:.56f)) target--;
+            float shiftFraction = recoveryShift ? fraction : driveFraction;
+            if (!recoveryShift && gear+1<box.limits.length && shiftFraction>=box.limits[gear]*(.76f+.19f*throttle)) target++;
+            else if (gear>0 && (!detached || recoveryShift)
+                    && shiftFraction<box.limits[gear-1]*(throttle>.85f?.72f:.56f)) target--;
         }
         if (gear!=target) {
             // Keep power on automatic downshifts so a slowing vehicle on sand
