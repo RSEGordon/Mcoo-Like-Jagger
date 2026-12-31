@@ -6,6 +6,7 @@ root = Path(__file__).resolve().parents[2]
 lab = root/'.sandbox'
 template = lab/'game'
 public_packs = Path(os.getenv('LAB_PACKS', lab/'deps/public-example-packs.zip'))
+custom_vehicle_pack = os.getenv('LAB_VEHICLE_PACK')
 jdk = Path(os.environ['JAVA_HOME'])
 runtime = lab/'runtime'
 # Keep the test runtime separate from all launchers and IDE processes.
@@ -99,7 +100,7 @@ for profile in sys.argv[1:]:
         fly = template/'mods/flymetothemcoo-26.37.69+26.2.jar'
     surface = profile in ('gravel','sand','gravel_stock','gravel_native','sand_native','gravel_raw','sand_raw')
     spin_only = os.getenv('LAB_SPIN_ONLY') == '1'
-    turning = profile.startswith(('grip_', 'spin_', 'turn_', 'brake_turn'))
+    turning = profile.startswith(('grip_', 'spin_', 'turn_', 'brake_turn')) or bool(custom_vehicle_pack)
     spin_pr = os.getenv('LAB_SPIN_PR') if turning or profile in ('plane_pad','droplet_pad','spin','power_drift','handbrake_drift','pedals','race_hud','wheel_assists','road_pad','drift','countersteer') else None
     if spin_pr:
         fly = Path(spin_pr)
@@ -132,7 +133,10 @@ for profile in sys.argv[1:]:
     drift_spin = os.getenv('LAB_DRIFT_SPIN', 'true' if profile == 'spin' or profile.startswith('spin_') else '')
     if drift_spin in ('true', 'false'):
         (game/'config/flymetothemcoo/server.json').write_text(json.dumps({'driftSpin': drift_spin == 'true'}))
-    if turning or profile in ('pedals','workshop','workshop_awd','spin','power_drift','handbrake_drift','race_hud','wheel_assists','countersteer') or surface:
+    if custom_vehicle_pack:
+        vehicle = game/'config/flymetothemcoo/packs'/Path(custom_vehicle_pack).name
+        shutil.copyfile(custom_vehicle_pack, vehicle)
+    elif turning or profile in ('pedals','workshop','workshop_awd','spin','power_drift','handbrake_drift','race_hud','wheel_assists','countersteer') or surface:
         with zipfile.ZipFile(public_packs) as packs:
             pack_name, = [n for n in packs.namelist() if '野马65' in n and n.endswith('.zip')]
             vehicle = game/'config/flymetothemcoo/packs'/Path(pack_name).name
@@ -289,6 +293,7 @@ overrideHeight:{h}
         '-Djava.awt.headless=true','-Djava.net.useSystemProxies=false','-Djdk.net.hosts.file='+str(game/'offline.hosts'),
         '-Duser.home='+str(lab/'home'),'-Djava.io.tmpdir='+str(lab/'temp'),
         '-Dorg.lwjgl.system.SharedLibraryExtractPath='+str(lab/'temp/natives'),
+        '-Dlab.vehicle='+os.getenv('LAB_VEHICLE','ford_mustang_65:mustang_65'),
         '--enable-native-access=ALL-UNNAMED','-Dflymetothemcoo.devHooks=true','-Dlab.profile='+profile,
         '-Dlab.exchange='+os.getenv('LAB_EXCHANGE',''), '-Dlab.ice='+os.getenv('LAB_ICE','false'),
         '-Dlab.record='+os.getenv('LAB_RECORD','false'),f'-Dlab.distance={distance}',f'-Dlab.simulation={simulation}',

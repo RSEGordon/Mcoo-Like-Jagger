@@ -4,22 +4,22 @@
 
 **简体中文** · [English](README.en.md)
 
-**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.1.12**
+**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.1.13**
 
 Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄飞特技、开直升机、驾驶航天器，也可以给每辆车单独设置驾驶辅助，在赛车仪表上看挡位、转速和漂移得分。
 
-[下载 3.1.12](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.12%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
+[下载 3.1.13](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.13%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
 
 ## 安装与首次使用
 
-**升级到 3.1.12**　先关闭游戏，确认 HiOre 已升级至 26.70.90 或更新版本，再用 [mcoo-like-jagger-3.1.12+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.12%2B26.2/mcoo-like-jagger-3.1.12%2B26.2.jar) 替换客户端 `mods` 中的旧版 Jagger。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
+**升级到 3.1.13**　先关闭游戏，确认 HiOre 已升级至 26.70.90 或更新版本，再用 [mcoo-like-jagger-3.1.13+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.13%2B26.2/mcoo-like-jagger-3.1.13%2B26.2.jar) 替换客户端 `mods` 中的旧版 Jagger。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
 
 **第一次安装？** 先确认游戏版本为 Minecraft Java 26.2，再准备以下组件。每个模组只保留一个版本。
 
 | 位置 | 需要安装 |
 | --- | --- |
 | 客户端运行环境 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0 |
-| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、[HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2、Jagger 3.1.12 |
+| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、[HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2、Jagger 3.1.13 |
 | 多人服务器 | 兼容的 FlyMe、对应依赖和载具包。**Jagger 只装在客户端** |
 | 可选扩展 | 手柄用 [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 和 YACL。飞行仪表可用 FlightAssistant Continued 及其依赖 |
 
@@ -336,3 +336,4 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '.sandbox/gradle'
 </details>
 
 代码按 [GPL-3.0-only](LICENSE) 发布。
+

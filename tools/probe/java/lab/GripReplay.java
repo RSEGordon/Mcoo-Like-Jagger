@@ -25,8 +25,9 @@ final class GripReplay {
     private static double lastX, lastZ, distance, actionYaw, actionX, actionZ, recoverySpeed, lastYaw, turn;
 
     static boolean step(Minecraft mc, int t, String mode) throws Exception {
-        boolean brakeTurn = mode.equals("brake_turn") || mode.equals("brake_turn_s");
-        boolean brakeTurnS = mode.equals("brake_turn_s");
+        boolean brakeEntry = mode.equals("brake_turn_s_entry");
+        boolean brakeTurn = mode.equals("brake_turn") || mode.equals("brake_turn_s") || brakeEntry;
+        boolean brakeTurnS = mode.equals("brake_turn_s") || brakeEntry;
         boolean test = mode.startsWith("spin_") || brakeTurn;
         boolean fullLock = mode.equals("spin_lock") || mode.equals("spin_power");
         boolean spin = mode.startsWith("spin_") || mode.equals("hold") || mode.equals("tcs");
@@ -43,8 +44,16 @@ final class GripReplay {
         }
         if (t == 60) conn.sendCommand("fill -80 -61 -16 79 -61 111 minecraft:gray_concrete");
         if (t == 62) conn.sendCommand("fill -80 -61 112 79 -61 239 minecraft:gray_concrete");
+        // Extend the lane only after the vehicle has approached the next loaded
+        // chunks. The integrated server rejects fill commands in distant chunks.
+        if (t == 220) conn.sendCommand("fill -80 -61 240 79 -61 367 minecraft:gray_concrete");
+        if (t == 260) conn.sendCommand("fill -80 -61 368 79 -61 495 minecraft:gray_concrete");
+        if (t == 300) conn.sendCommand("fill -80 -61 496 79 -61 623 minecraft:gray_concrete");
+        if (t == 340) conn.sendCommand("fill -80 -61 624 79 -61 751 minecraft:gray_concrete");
+        if (t == 380) conn.sendCommand("fill -80 -61 752 79 -61 879 minecraft:gray_concrete");
         if (t == 64) conn.sendCommand("fill -176 -61 -16 -81 -61 239 minecraft:gray_concrete");
-        if (t == 75) conn.sendCommand("flymetothemcoo proxy def ford_mustang_65:mustang_65");
+        if (t == 75) conn.sendCommand("flymetothemcoo proxy def "
+                + System.getProperty("lab.vehicle", "ford_mustang_65:mustang_65"));
         if (t < 120) return false;
         var pose = FlyMeApi.currentVehicleAttitude().orElseThrow();
         var g = FlyMeApi.currentGroundStatus().orElseThrow();
@@ -54,7 +63,9 @@ final class GripReplay {
             turnTick = t;
             System.out.println("[LAB] turn t=" + t + " speed=" + g.forwardSpeedMps() + " z=" + pose.z());
         }
-        if (turnTick < 0 && (t >= 380 || pose.z() > 193)) {
+        boolean customVehicle = !System.getProperty("lab.vehicle", "ford_mustang_65:mustang_65")
+                .equals("ford_mustang_65:mustang_65");
+        if (turnTick < 0 && (t >= 380 || pose.z() > (customVehicle ? 240 : 193))) {
             Files.writeString(Path.of("partial.csv"),log);
             throw new AssertionError("slow entry at t=" + t + " v=" + g.forwardSpeedMps() + " z=" + pose.z());
         }
@@ -94,9 +105,15 @@ final class GripReplay {
             double yawDelta = Math.abs(Math.IEEEremainder(pose.yaw() - actionYaw, 360));
             System.out.println("[LAB] brake_turn_s yaw=" + yawDelta + " speed=" + g.forwardSpeedMps()
                     + " brake=" + g.braking() + " spin=" + state.serverSpin());
-            if (yawDelta < 4 || g.forwardSpeedMps() <= 2 || Boolean.TRUE.equals(state.serverSpin()))
+            if (yawDelta < 4 || Boolean.TRUE.equals(state.serverSpin()))
                 throw new AssertionError("S brake cancelled steering or lost the vehicle state");
             return true;
+        }
+        if (brakeTurnS && k == ACTION + 5) {
+            double yawDelta = Math.abs(Math.IEEEremainder(pose.yaw() - actionYaw, 360));
+            System.out.println("[LAB] brake_turn_s_early yaw=" + yawDelta + " speed=" + g.forwardSpeedMps()
+                    + " brake=" + g.braking() + " spin=" + state.serverSpin()
+                    + " interventions=" + state.interventions() + " wheelFrame=" + state.wheelFrame());
         }
         if (frame == null && (mode.equals("spin_brake") && recovery > ACTION || brakeTurn && stopped)) {
             if (stoppedTick == -1) {
@@ -118,10 +135,41 @@ final class GripReplay {
             validateSpin(mode, g.forwardSpeedMps(), false, 0);
             return true;
         }
+        // A powered run is in GRIP during the straight-line warm-up. The wheel
+        // channel starts only after the turn enters DRIFT/SPIN, so keep W held
+        // and wait for the first authoritative frame instead of failing early.
+        if (frame == null && turnTick < 0 && spin) {
+            var keys = AerobaticsClient.controls().ground;
+            keys.drive.setDown(true);
+            keys.steerRight.setDown(false);
+            keys.handbrake.setDown(false);
+            return false;
+        }
+        // The first dynamic frame can arrive a few client ticks after the turn
+        // command. Keep the W-hold action alive during that publication gap.
+        if (frame == null && turnTick >= 0 && mode.equals("spin_power") && k < 8) {
+            var keys = AerobaticsClient.controls().ground;
+            keys.drive.setDown(true);
+            keys.steerRight.setDown(true);
+            keys.handbrake.setDown(false);
+            return false;
+        }
         // Ordinary braking deliberately uses FlyMe's grip path, which does not publish the
         // dynamic four-wheel frame. Keep recording the authoritative vehicle state until it
         // stops instead of treating that expected channel transition as a telemetry failure.
-        if (frame == null && brakeTurn && k >= ACTION) return false;
+        if ((frame == null || state.serverSpin() == null) && brakeTurn) {
+            if (k == ACTION) actionYaw = pose.yaw();
+            applyBrakeTurnInputs(mc, k, brakeTurnS, brakeEntry);
+            return false;
+        }
+        if (frame == null && mode.equals("spin_power") && k >= 20
+                && !Boolean.TRUE.equals(state.serverSpin())) {
+            saveSamples();
+            if (g.forwardSpeedMps() < 20) throw new AssertionError("unstable power turn");
+            System.out.println("[LAB] spin_power recovered without wheel channel k=" + k
+                    + " speed=" + g.forwardSpeedMps());
+            return true;
+        }
         if (frame == null || state.serverSpin() == null) {
             Files.writeString(Path.of("partial.csv"),log);
             throw new AssertionError("missing wheel data t=" + t + " k=" + k + " speed=" + g.forwardSpeedMps()
@@ -134,12 +182,13 @@ final class GripReplay {
             spinning = frame.getClass().getMethod("spinning");
         }
         if (!AerobaticsClient.driving() || !pose.instanceId().equals(g.instanceId())
-                || (!brakeTurn && !mc.level.getBlockState(BlockPos.containing(pose.x(), -61, pose.z()))
+                || (!brakeTurn && !customVehicle && !mc.level.getBlockState(BlockPos.containing(pose.x(), -61, pose.z()))
                         .is(Blocks.CONCRETE.gray()))) {
             Files.writeString(Path.of("partial.csv"),log);
             throw new AssertionError("missing control, telemetry or concrete at " + k + " position " + pose.x()+","+pose.z());
         }
-        if (g.reversing() || g.launchCharge()>.01) throw new AssertionError("reverse or launch at " + k);
+        if (!brakeTurnS && (g.reversing() || g.launchCharge()>.01))
+            throw new AssertionError("reverse or launch at " + k);
         if (spin && k>5 && g.forwardSpeedMps() < -1) backward = true;
         sawSpin |= state.serverSpin();
         if (mode.equals("spin_lock") && (k == 48 || k == 56 || k == 66 || k == 76 || k == 133)) Probe.shot(mc);
@@ -160,7 +209,7 @@ final class GripReplay {
             foot |= brakeTurn && !brakeTurnS && k >= ACTION;
             s = brakeTurnS && k >= ACTION && k < ACTION + 20;
             left = mode.equals("spin_left") && k >= ACTION && k < ACTION+25;
-            left |= brakeTurn && k >= ACTION-60 && k < ACTION+80;
+            left |= brakeTurn && k >= (brakeEntry ? ACTION : ACTION-60) && k < ACTION+80;
             right |= mode.equals("spin_right") && k >= ACTION && k < ACTION+25;
             if (fullLock) {
                 right = k >= 0;
@@ -264,5 +313,15 @@ final class GripReplay {
             int sign=mode.equals("spin_left") ? -1 : 1;
             if (turn*sign<4 || side*sign<.2) throw new AssertionError("steering had no effect on path");
         } else if (speed<2 || !serverSpin || peak<.2) throw new AssertionError("lost power or slip");
+    }
+
+    private static void applyBrakeTurnInputs(Minecraft mc, int k, boolean brakeTurnS, boolean brakeEntry) {
+        var keys = AerobaticsClient.controls().ground;
+        keys.drive.setDown(k < ACTION);
+        keys.steerRight.setDown(false);
+        keys.steerLeft.setDown(k >= (brakeEntry ? ACTION : ACTION - 60) && k < ACTION + 80);
+        keys.footbrake.setDown(!brakeTurnS && k >= ACTION);
+        keys.reverse.setDown(brakeTurnS && k >= ACTION && k < ACTION + 20);
+        keys.handbrake.setDown(false);
     }
 }

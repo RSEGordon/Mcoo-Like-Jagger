@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.mcoo'
-version = '3.1.12+26.2'
+version = '3.1.13+26.2'
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
@@ -135,3 +135,4 @@ tasks.register('verifyMod') {
     }
 }
 check.dependsOn verifyMod
+
