@@ -9,6 +9,7 @@ import dev.hiore.components.*;
 import dev.hiore.components.platform.IRenderContext;
 import dev.hiore.core.geom.Rect2f;
 import dev.hiore.theme.SizeToken;
+import dev.hiore.theme.Space;
 import dev.mcoo.aerobatics.AerobaticsClient;
 import dev.mcoo.aerobatics.ui.AerobaticsScreen;
 import dev.mcoo.aerobatics.ui.HiOreHub;
@@ -91,12 +92,16 @@ final class HubCheck {
         if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("clair_de_mcoo")
                 && cards.stream().noneMatch(c -> c.toolId().startsWith("clair_de_mcoo")))
             throw new AssertionError("missing Clair entry");
-        for (var other : cards) if (!other.toolId().equals(ID) && HiOreHub.LOGO.equals(field(other,"glyph")))
-            throw new AssertionError("logo leaked to another tool");
+        for (var other : cards) if (!other.toolId().equals(ID)) {
+            var glyph = field(other,"glyph");
+            if (HiOreHub.LOGO.equals(glyph) || HiOreHub.HUB_LOGO.equals(glyph))
+                throw new AssertionError("logo leaked to another tool");
+        }
         var card = cards.stream().filter(c -> c.toolId().equals(ID)).findFirst().orElseThrow();
         var lines = ((OreLabel)field(card,"detailLabel")).lines();
         System.out.println("[LAB] card logo=" + field(card,"glyph") + " detail=" + lines);
-        if (!HiOreHub.LOGO.equals(field(card,"glyph")) || !IconRegistry.isRegistered(HiOreHub.LOGO))
+        if (!HiOreHub.HUB_LOGO.equals(field(card,"glyph")) || HiOreHub.HUB_LOGO.equals(HiOreHub.LOGO)
+                || !IconRegistry.isRegistered(HiOreHub.HUB_LOGO) || !IconRegistry.isRegistered(HiOreHub.LOGO))
             throw new AssertionError("wrong hub logo");
         if (lines.size()!=2 || !String.join("",lines).equals(items.getFirst().description()))
             throw new AssertionError("description clipped " + lines);
@@ -110,34 +115,52 @@ final class HubCheck {
     }
 
     private static void checkLayer(Minecraft mc) throws Exception {
-        var card = jaggerCard(mc);
-        var svg = IconRegistry.getSvg(HiOreHub.LOGO);
+        checkTile(jaggerCard(mc));
+        shot(mc, "title-hub-"+HiOreModCatalog.hubThemeName());
+    }
+
+    private static void checkTile(OreToolCard card) {
+        var svg = IconRegistry.getSvg(HiOreHub.HUB_LOGO);
         int white = 0, transparent = 0;
-        for (int pixel : svg.rasterize(128,128,0xff128534)) {
+        var pixels = svg.rasterize(128,128,0xff128534);
+        int minX = 128, minY = 128, maxX = -1, maxY = -1;
+        for (int i = 0; i < pixels.length; i++) {
+            int pixel = pixels[i];
             if (pixel == 0xffffffff) white++;
             if ((pixel >>> 24) == 0) transparent++;
+            if ((pixel >>> 24) >= 128) {
+                minX = Math.min(minX, i % 128);
+                maxX = Math.max(maxX, i % 128);
+                minY = Math.min(minY, i / 128);
+                maxY = Math.max(maxY, i / 128);
+            }
         }
         if (white < 2000 || transparent < 5000) throw new AssertionError("opaque or tinted artwork");
+        if (maxX - minX + 1 < 126 || maxY - minY + 1 < 126)
+            throw new AssertionError("extra margin inside the hub icon");
         int box = SizeToken.HUB_TILE_ICON_BOX.value();
+        int size = SizeToken.HUB_TILE_ICON.value();
+        float x = card.bounds().x() + Space.SM.value() + Space.XXS.value();
+        float y = card.bounds().y() + Space.SM.value();
+        float inset = (box - size) * .5f;
         int[] paints = new int[2];
         var output = (IRenderContext) Proxy.newProxyInstance(IRenderContext.class.getClassLoader(),
                 new Class<?>[]{IRenderContext.class}, (p, method, args) -> {
-                    if (method.getName().equals("submitSvg") && args[0] == svg && ((Rect2f)args[1]).width() == box)
-                        paints[0]++;
+                    if (method.getName().equals("submitSvg") && args[0] == svg) {
+                        var r = (Rect2f) args[1];
+                        if (r.x() == x+inset && r.y() == y+inset && r.width() == size && r.height() == size)
+                            paints[0]++;
+                    }
                     if (method.getName().equals("submitPixelRect") || method.getName().equals("submitSdfRect")) {
                         var r = (Rect2f) args[0];
-                        if (r.x() >= card.bounds().x()+9 && r.x() < card.bounds().x()+10+box &&
-                                r.y() >= card.bounds().y()+7 && r.y() < card.bounds().y()+8+box &&
-                                r.width() <= box && r.height() <= box) paints[1]++;
+                        if (r.x() == x && r.y() == y && r.width() == box && r.height() == box) paints[1]++;
                     }
                     return null;
                 });
         card.renderBackground(output);
-        if (paints[0] != 1 || paints[1] != 0 || card.isQuarantined())
+        if (paints[0] != 1 || paints[1] != 1 || card.isQuarantined())
             throw new AssertionError("logo draws="+paints[0]+" badge draws="+paints[1]);
-        String theme = HiOreModCatalog.hubThemeName();
-        System.out.println("[LAB] transparent logo " + theme + " white=" + white + " transparent=" + transparent);
-        shot(mc, "title-hub-"+theme);
+        System.out.println("[LAB] hub logo " + size + "/" + box + " white=" + white + " transparent=" + transparent);
     }
 
     private static void nextTheme(Minecraft mc) throws Exception {
@@ -177,7 +200,7 @@ final class HubCheck {
         if (!query.equals(input.text())) throw new AssertionError("query mismatch " + input.text());
         var cards = widgets(screen, OreToolCard.class);
         if (match && (cards.size() != 1 || !ID.equals(cards.getFirst().toolId())
-                || !cards.getFirst().isEnabled() || !HiOreHub.LOGO.equals(field(cards.getFirst(), "glyph"))))
+                || !cards.getFirst().isEnabled() || !HiOreHub.HUB_LOGO.equals(field(cards.getFirst(), "glyph"))))
             throw new AssertionError("search results " + query + " " + cards);
         if (!match && !query.isEmpty() && !cards.isEmpty()) throw new AssertionError("stale search result");
         System.out.println("[LAB] search '" + query + "' cards=" + cards.size());

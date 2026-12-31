@@ -4,22 +4,22 @@
 
 [简体中文](README.md) · **English**
 
-**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.1.13**
+**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.1.14**
 
 Jagger is a client-side add-on for Fly Me to the Mcoo (FlyMe). Fly loops, hover a helicopter, or pilot a starship with a keyboard and mouse or a controller. On the ground, set up driver assists for each car and track your gears, RPM, and drift score on the race HUD.
 
-[Download 3.1.13](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.13%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
+[Download 3.1.14](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.14%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
 
 ## Getting started
 
-**Upgrading to 3.1.13?** Close Minecraft, check that HiOre is version 26.70.90 or later and replace the old Jagger file in the client’s `mods` folder with [mcoo-like-jagger-3.1.13+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.13%2B26.2/mcoo-like-jagger-3.1.13%2B26.2.jar). Settings, vehicle profiles and key bindings carry over. Skip the `-sources` archive.
+**Upgrading to 3.1.14?** Close Minecraft, check that HiOre is version 26.70.90 or later and replace the old Jagger file in the client’s `mods` folder with [mcoo-like-jagger-3.1.14+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.14%2B26.2/mcoo-like-jagger-3.1.14%2B26.2.jar). Settings, vehicle profiles and key bindings carry over. Skip the `-sources` archive.
 
 **First time?** Use Minecraft Java 26.2 and install one copy of each mod in the appropriate `mods` folder.
 
 | Where | What to install |
 | --- | --- |
 | Client runtime | Java 25, Fabric Loader ≥ 0.19.3, Fabric API ≥ 0.159.0 |
-| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, [HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2, Jagger 3.1.13 |
+| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, [HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2, Jagger 3.1.14 |
 | Multiplayer server | A compatible FlyMe build, its dependencies, and vehicle packs. **Install Jagger on the client only.** |
 | Optional extras | For controllers, install [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 and YACL. For flight instruments, install FlightAssistant Continued and its dependencies. |
 

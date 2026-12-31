@@ -16,7 +16,7 @@ abstract class HiOreToolIconMixin {
     private void jagger$hubIcon(CallbackInfoReturnable<IconKey> result) {
         if (result.getReturnValue() == null
                 && AerobaticsClient.MOD_ID.equals(((ToolHubScene.Tool) (Object) this).id())) {
-            result.setReturnValue(HiOreHub.LOGO);
+            result.setReturnValue(HiOreHub.HUB_LOGO);
         }
     }
 }

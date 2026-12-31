@@ -13,6 +13,7 @@ import net.minecraft.client.gui.screens.Screen;
 /** Shared by the mod hub, the switcher and Jagger's own screens. */
 public final class HiOreHub {
     public static final IconKey LOGO = IconKey.of(AerobaticsClient.MOD_ID + ":logo");
+    public static final IconKey HUB_LOGO = IconKey.of(AerobaticsClient.MOD_ID + ":hub_logo");
     private HiOreHub() {}
 
     static void register(Runnable open) {
@@ -20,11 +21,12 @@ public final class HiOreHub {
         HiOreModCatalog.registerLauncher(AerobaticsClient.MOD_ID, open);
         try (var svg = HiOreHub.class.getResourceAsStream("/assets/mcoo_like_jagger/mcoo-like-jagger-white.svg")) {
             if (svg == null) throw new IOException("Missing Jagger logo");
-            // HiOre accepts aria-label but not aria-labelledby. Trim the artboard's
-            // outer margin at display time so the original mark fills a small tile.
-            IconRegistry.registerSvg(LOGO, new String(svg.readAllBytes(), StandardCharsets.UTF_8)
-                    .replace("aria-labelledby=\"title\"", "aria-label=\"Jagger\"")
-                    .replace("viewBox=\"0 0 1024 1024\"", "viewBox=\"144 144 736 736\""));
+            // The drawer and the settings page keep their original margin.
+            // Hub cards already provide padding around the 16-unit glyph.
+            String mark = new String(svg.readAllBytes(), StandardCharsets.UTF_8)
+                    .replace("aria-labelledby=\"title\"", "aria-label=\"Jagger\"");
+            IconRegistry.registerSvg(LOGO, mark.replace("viewBox=\"0 0 1024 1024\"", "viewBox=\"144 144 736 736\""));
+            IconRegistry.registerSvg(HUB_LOGO, mark.replace("viewBox=\"0 0 1024 1024\"", "viewBox=\"168 168 688 688\""));
         } catch (IOException e) {
             throw new IllegalStateException("Cannot load Jagger logo", e);
         }
