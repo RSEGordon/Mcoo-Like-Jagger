@@ -77,6 +77,11 @@ tasks.register('roadTest', JavaExec) {
     mainClass = 'dev.mcoo.aerobatics.control.RoadControlTest'
     enableAssertions = true
 }
+tasks.register('roadGripTest', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.mcoo.aerobatics.control.RoadGripSimulationTest'
+    enableAssertions = true
+}
 tasks.register('wheelTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'dev.mcoo.aerobatics.integration.WheelFeedbackTest'
@@ -85,7 +90,7 @@ tasks.register('wheelTest', JavaExec) {
 tasks.named('test') {
     // Executable tests use the JDK alone, no external test engine.
     enabled = false
-    dependsOn controllerTest, settingsTest, padTest, roadTest, wheelTest
+    dependsOn controllerTest, settingsTest, padTest, roadTest, roadGripTest, wheelTest
 }
 tasks.register('verifyMod') {
     dependsOn jar, sourcesJar

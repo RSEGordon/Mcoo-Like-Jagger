@@ -5,6 +5,7 @@ import static dev.mcoo.aerobatics.integration.FlyMeCapabilities.Ground.*;
 import dev.flymetothemcoo.api.*;
 import dev.mcoo.aerobatics.AerobaticsClient;
 import dev.mcoo.aerobatics.config.Settings;
+import dev.mcoo.aerobatics.control.RoadGripSimulation;
 import dev.mcoo.aerobatics.control.RoadControl;
 import dev.mcoo.aerobatics.input.PilotAxes;
 import dev.mcoo.aerobatics.input.VehicleBindings;
@@ -31,6 +32,7 @@ public final class GroundProvider implements GroundControlProvider {
     private boolean spinRecoveryLatched;
     private int spinRecoveryClearTicks;
     private final RoadControl control = new RoadControl();
+    private final RoadGripSimulation gripSimulation = new RoadGripSimulation();
     public record Telemetry(int gear, int rpm, int redline, int interventions, Boolean serverSpin, boolean wheelFrame) {
         private static final Telemetry IDLE = new Telemetry(0, 0, 0, 0, null, false);
     }
@@ -108,6 +110,7 @@ public final class GroundProvider implements GroundControlProvider {
             slideCoastBrake = 0;
             spinRecoveryLatched = false;
             spinRecoveryClearTicks = 0;
+            gripSimulation.reset();
             camera.suspend();
             sink.set(0, 0, false, false);
             return true;
@@ -132,7 +135,10 @@ public final class GroundProvider implements GroundControlProvider {
         float steer = padTurn ? RoadControl.stick(stick,settings.groundCurve,slip,planarSpeed) : steering;
         boolean hand = keys.handbrake.isDown() || p != null && p.handbrake();
         var vehicle = Minecraft.getInstance().player.getVehicle();
-        var feedback = WHEELS && vehicle != null ? WheelFeedback.read(vehicle.getId()) : WheelFeedback.NONE;
+        var wheelFrame = WHEELS && vehicle != null
+                ? FlyMeApi.getGroundWheelTelemetry(vehicle.getId(), 1).orElse(null) : null;
+        var feedback = WheelFeedback.from(wheelFrame);
+        var axles = WheelFeedback.axles(wheelFrame);
         var params=FlyMeApi.currentGroundParams().orElse(null);
         float top=params==null ? 0 : params.maxForwardSpeed();
         // Official builds send the effective, already tuned limit.
@@ -153,12 +159,18 @@ public final class GroundProvider implements GroundControlProvider {
         if (status!=null && params!=null && owner.equals(status.instanceId()) && owner.equals(params.instanceId()))
             control.sampleWheels(status.wheelSpinDeg(),params.wheelRadius());
         else control.sampleWheels(Float.NaN,0);
+        var grip = gripSimulation.step(new RoadGripSimulation.Input(
+                ctx.forwardSpeedMps(), planarSpeed, slip, axles.yawRateDegPerSec(),
+                params == null ? Float.NaN : params.wheelbase(),
+                axles.frontSpin(), axles.rearSpin(), axles.frontSkid(), axles.rearSkid(),
+                serverSpin, statusDrifting, ctx.onGround(), hand, .05f));
         boolean driveRequested = gas > .05f;
         // HiOre 26.80.155 owns the combined-slip recovery budget. Do not apply a
         // second client-side torque ramp on top of its per-wheel solver. The flag
         // below is only used by our display-side transmission model to permit a
         // low-speed downshift during either a drift or a real SPIN.
-        boolean lowSpeedDrift = driveRequested && !foot && !hand && (serverSpin || statusDrifting);
+        boolean lowSpeedDrift = driveRequested && !foot && !hand
+                && (serverSpin || statusDrifting || grip.rearSliding());
         boolean slideCoast = !foot && !hand && !driveRequested && pressure <= .05f
                 && planarSpeed > .5f
                 && (Math.abs(slip) > 8f || Boolean.TRUE.equals(feedback.serverSpin()));
@@ -180,7 +192,8 @@ public final class GroundProvider implements GroundControlProvider {
         // HiOre reports its real SPIN state, the request is released for server recovery.
         boolean brakingOnly = foot || pressure > .05f && !driveRequested && !hand;
         boolean driveSlide = driveRequested && !foot
-                && (Math.abs(slip) > 8f || feedback.spin() > .05f || feedback.skid() > .05f || statusDrifting);
+                && (Math.abs(slip) > 8f || feedback.spin() > .05f || feedback.skid() > .05f
+                || statusDrifting || grip.rearSliding());
         // Once HiOre has entered its real SPIN state, release the drift request so
         // its server-side spin-recovery traction budget can run. Holding handbrake
         // remains an explicit request to keep the rotation going.
@@ -188,7 +201,8 @@ public final class GroundProvider implements GroundControlProvider {
             spinRecoveryLatched = true;
             spinRecoveryClearTicks = 0;
         } else if (spinRecoveryLatched && !hand) {
-            if (!statusDrifting && Math.abs(slip) < 10f && !serverSpin) spinRecoveryClearTicks++;
+            if (!statusDrifting && !grip.rearSliding() && Math.abs(slip) < 10f && !serverSpin)
+                spinRecoveryClearTicks++;
             else spinRecoveryClearTicks = 0;
             if (spinRecoveryClearTicks >= 8) spinRecoveryLatched = false;
         } else if (hand) {
@@ -229,6 +243,7 @@ public final class GroundProvider implements GroundControlProvider {
         slideCoastBrake = 0;
         spinRecoveryLatched = false;
         spinRecoveryClearTicks = 0;
+        gripSimulation.reset();
         camera.release();
     }
 
