@@ -103,7 +103,7 @@ public final class Probe implements ClientModInitializer {
                 if (t > 45) stop(mc);
             } else if (PROFILE.startsWith("gravel") || PROFILE.startsWith("sand")) {
                 if (DriftCheck.surface(mc,t,PROFILE)) stop(mc);
-            } else if (PROFILE.startsWith("spin_")) {
+            } else if (PROFILE.startsWith("spin_") || PROFILE.startsWith("brake_turn")) {
                 if (GripReplay.step(mc,t,PROFILE)) stop(mc);
             } else if (PROFILE.equals("spin")) {
                 if (DriftCheck.spin(mc,t)) stop(mc);

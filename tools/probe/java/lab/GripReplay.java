@@ -25,9 +25,11 @@ final class GripReplay {
     private static double lastX, lastZ, distance, actionYaw, actionX, actionZ, recoverySpeed, lastYaw, turn;
 
     static boolean step(Minecraft mc, int t, String mode) throws Exception {
-        boolean test = mode.startsWith("spin_");
+        boolean brakeTurn = mode.equals("brake_turn") || mode.equals("brake_turn_s");
+        boolean brakeTurnS = mode.equals("brake_turn_s");
+        boolean test = mode.startsWith("spin_") || brakeTurn;
         boolean fullLock = mode.equals("spin_lock") || mode.equals("spin_power");
-        boolean spin = test || mode.equals("hold") || mode.equals("tcs");
+        boolean spin = mode.startsWith("spin_") || mode.equals("hold") || mode.equals("tcs");
         var cfg = AerobaticsClient.settings();
         var conn = mc.player.connection;
         if (t == 0) {
@@ -72,17 +74,54 @@ final class GripReplay {
         // The server stops sending wheel data after the vehicle stops. Require
         // authoritative recovery *before* the channel goes idle and keep watching
         // the actual vehicle and assist flags for the rest of the braking test.
-        if (frame == null && mode.equals("spin_brake") && recovery > ACTION
-                && Math.abs(g.forwardSpeedMps()) < .1 && !g.reversing() && state.interventions() == 0) {
+        boolean stopped = Math.abs(g.forwardSpeedMps()) < .1 && !g.reversing()
+                && state.interventions() == 0;
+        if (frame == null && (mode.equals("spin_hold") || mode.equals("spin_tcs")
+                || mode.equals("spin_coast"))
+                && k > ACTION && !Boolean.TRUE.equals(state.serverSpin())) {
+            if (recovery < 0) {
+                recovery = k;
+                recoverySpeed = g.forwardSpeedMps();
+            }
+            if (k >= (mode.equals("spin_coast") ? 350 : 230)) {
+                saveSamples();
+                validateSpin(mode, g.forwardSpeedMps(), false, 0);
+                return true;
+            }
+            return false;
+        }
+        if (brakeTurnS && k >= ACTION + 20) {
+            double yawDelta = Math.abs(Math.IEEEremainder(pose.yaw() - actionYaw, 360));
+            System.out.println("[LAB] brake_turn_s yaw=" + yawDelta + " speed=" + g.forwardSpeedMps()
+                    + " brake=" + g.braking() + " spin=" + state.serverSpin());
+            if (yawDelta < 4 || g.forwardSpeedMps() <= 2 || Boolean.TRUE.equals(state.serverSpin()))
+                throw new AssertionError("S brake cancelled steering or lost the vehicle state");
+            return true;
+        }
+        if (frame == null && (mode.equals("spin_brake") && recovery > ACTION || brakeTurn && stopped)) {
             if (stoppedTick == -1) {
                 stoppedTick = k;
                 System.out.println("[LAB] stopped, wheel channel idle k=" + k);
             }
             if (k < 230) return false;
             saveSamples();
+            if (brakeTurn) {
+                saveSamples();
+                double yawDelta = Math.abs(Math.IEEEremainder(pose.yaw() - actionYaw, 360));
+                System.out.println("[LAB] brake_turn yaw=" + yawDelta + " speed=" + g.forwardSpeedMps()
+                        + " brake=" + g.braking() + " spin=" + state.serverSpin());
+                if (yawDelta < 4 || Math.abs(g.forwardSpeedMps()) > .5
+                        || Boolean.TRUE.equals(state.serverSpin()))
+                    throw new AssertionError("brake cancelled steering or failed to stop");
+                return true;
+            }
             validateSpin(mode, g.forwardSpeedMps(), false, 0);
             return true;
         }
+        // Ordinary braking deliberately uses FlyMe's grip path, which does not publish the
+        // dynamic four-wheel frame. Keep recording the authoritative vehicle state until it
+        // stops instead of treating that expected channel transition as a telemetry failure.
+        if (frame == null && brakeTurn && k >= ACTION) return false;
         if (frame == null || state.serverSpin() == null) {
             Files.writeString(Path.of("partial.csv"),log);
             throw new AssertionError("missing wheel data t=" + t + " k=" + k + " speed=" + g.forwardSpeedMps()
@@ -95,7 +134,8 @@ final class GripReplay {
             spinning = frame.getClass().getMethod("spinning");
         }
         if (!AerobaticsClient.driving() || !pose.instanceId().equals(g.instanceId())
-                || !mc.level.getBlockState(BlockPos.containing(pose.x(), -61, pose.z())).is(Blocks.CONCRETE.gray())) {
+                || (!brakeTurn && !mc.level.getBlockState(BlockPos.containing(pose.x(), -61, pose.z()))
+                        .is(Blocks.CONCRETE.gray()))) {
             Files.writeString(Path.of("partial.csv"),log);
             throw new AssertionError("missing control, telemetry or concrete at " + k + " position " + pose.x()+","+pose.z());
         }
@@ -103,17 +143,24 @@ final class GripReplay {
         if (spin && k>5 && g.forwardSpeedMps() < -1) backward = true;
         sawSpin |= state.serverSpin();
         if (mode.equals("spin_lock") && (k == 48 || k == 56 || k == 66 || k == 76 || k == 133)) Probe.shot(mc);
-        boolean gas = spin ? mode.equals("tcs") || k<155 || k>=190 : k<0 || mode.equals("power");
+        boolean gas = spin ? mode.equals("tcs") || k<155 || k>=190
+                : brakeTurn ? k < ACTION : k<0 || mode.equals("power");
         boolean foot = k>=0 && (mode.equals("foot") || mode.equals("noabs"));
         boolean s = k>=0 && mode.equals("s");
-        boolean right = k>=0 && !backward, hand = spin && k>=5 && !backward;
+        boolean right = k>=0 && !backward && !brakeTurn,
+                hand = spin && (!mode.equals("spin_coast") || k < ACTION + 35)
+                        && k>=5 && !backward;
         cfg.roadTcs = mode.equals("tcs") && k>=155;
         boolean left = false;
         if (test) {
-            gas = k < ACTION || !mode.equals("spin_hold") && !mode.equals("spin_brake");
+            if (!brakeTurn) gas = k < ACTION || !mode.equals("spin_hold") && !mode.equals("spin_brake")
+                    && !mode.equals("spin_coast");
             cfg.roadTcs = mode.equals("spin_tcs") && k >= ACTION;
             foot = mode.equals("spin_brake") && k >= ACTION;
+            foot |= brakeTurn && !brakeTurnS && k >= ACTION;
+            s = brakeTurnS && k >= ACTION && k < ACTION + 20;
             left = mode.equals("spin_left") && k >= ACTION && k < ACTION+25;
+            left |= brakeTurn && k >= ACTION-60 && k < ACTION+80;
             right |= mode.equals("spin_right") && k >= ACTION && k < ACTION+25;
             if (fullLock) {
                 right = k >= 0;
@@ -163,8 +210,16 @@ final class GripReplay {
             if (k>ACTION && recovery<0 && !state.serverSpin()) { recovery=k; recoverySpeed=g.forwardSpeedMps(); }
             if (k>ACTION && (state.interventions()&2)!=0) tcsTicks++;
         }
-        if (k < (spin ? 230 : 30)) return false;
+        if (k < (spin ? 230 : brakeTurn ? 260 : 30)) return false;
         saveSamples();
+        if (brakeTurn) {
+            double yawDelta = Math.abs(Math.IEEEremainder(pose.yaw() - actionYaw, 360));
+            System.out.println("[LAB] brake_turn yaw=" + yawDelta + " speed=" + g.forwardSpeedMps()
+                    + " brake=" + g.braking() + " spin=" + state.serverSpin());
+            if (yawDelta < 4 || Math.abs(g.forwardSpeedMps()) > .5 || state.serverSpin())
+                throw new AssertionError("brake cancelled steering or failed to stop");
+            return true;
+        }
         if (mode.equals("spin_power")) {
             // Stock Mustang on dry concrete settles into a powered turn without a flick.
             if (backward || sawSpin || g.forwardSpeedMps()<20) throw new AssertionError("unstable power turn");
@@ -201,6 +256,8 @@ final class GripReplay {
         if (mode.equals("spin_hold") || mode.equals("spin_tcs")) {
             if (recovery<0 || recoverySpeed<=.5 || mode.equals("spin_tcs") && tcsTicks==0)
                 throw new AssertionError("no rolling recovery");
+        } else if (mode.equals("spin_coast")) {
+            if (serverSpin || Math.abs(speed)>.5) throw new AssertionError("slide coast did not settle");
         } else if (mode.equals("spin_brake")) {
             if (serverSpin || Math.abs(speed)>.2) throw new AssertionError("failed to brake");
         } else if (mode.equals("spin_left") || mode.equals("spin_right")) {

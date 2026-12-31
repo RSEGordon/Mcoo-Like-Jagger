@@ -26,6 +26,8 @@ public final class GroundProvider implements GroundControlProvider {
     private final Settings settings;
     private final List<String> priority;
     private float gasKey, brakeKey, steering;
+    /** Small slide-only coast drag, kept out of straight-line lift-off. */
+    private float slideCoastBrake;
     private final RoadControl control = new RoadControl();
     public record Telemetry(int gear, int rpm, int redline, int interventions, Boolean serverSpin, boolean wheelFrame) {
         private static final Telemetry IDLE = new Telemetry(0, 0, 0, 0, null, false);
@@ -90,7 +92,6 @@ public final class GroundProvider implements GroundControlProvider {
     }
 
     @Override public boolean sample(GroundControlContext ctx, GroundInputSink sink) {
-        if (!sink.requestDrift()) return false;
         if (!ctx.instanceId().equals(owner)) {
             reset();
         }
@@ -102,6 +103,7 @@ public final class GroundProvider implements GroundControlProvider {
             control.sampleWheels(Float.NaN,0);
             control.footBrake(false, 0);
             gasKey = brakeKey = steering = control.steering = 0;
+            slideCoastBrake = 0;
             camera.suspend();
             sink.set(0, 0, false, false);
             return true;
@@ -135,6 +137,12 @@ public final class GroundProvider implements GroundControlProvider {
         if (status!=null && params!=null && owner.equals(status.instanceId()) && owner.equals(params.instanceId()))
             control.sampleWheels(status.wheelSpinDeg(),params.wheelRadius());
         else control.sampleWheels(Float.NaN,0);
+        boolean driveRequested = gas > .05f;
+        boolean slideCoast = !foot && !hand && !driveRequested && pressure <= .05f
+                && Math.abs(ctx.forwardSpeedMps()) > .5f
+                && (Math.abs(slip) > 8f || Boolean.TRUE.equals(feedback.serverSpin()));
+        slideCoastBrake = slideCoast ? Math.min(.6f, slideCoastBrake + .06f)
+                : Math.max(0f, slideCoastBrake - .12f);
         control.step(settings,ctx.groundProfile(),top,ctx.forwardSpeedMps(),slip,ctx.onGround(),
                 gas,pressure,steer,hand,keys.shiftUp.isDown() || p!=null && p.up(),keys.shiftDown.isDown() || p!=null && p.down(),
                 feedback.spin(),feedback.skid(),Boolean.TRUE.equals(feedback.serverSpin()));
@@ -146,16 +154,24 @@ public final class GroundProvider implements GroundControlProvider {
         if (ctx.launchCharge()>0) rpm=Math.max(rpm,Math.round(ctx.launchCharge()*redline));
         if (!ctx.powerAvailable()) rpm=0;
         gas=control.gas; pressure=control.pressure; steer=control.steering;
+        // Keep braking and coasting on FlyMe's normal grip path. The dynamic channel is needed
+        // for powered driving, an explicit handbrake drift or a server-reported spin, where its
+        // contact solver carries wheel slip and recovers traction. Requesting it while braking
+        // coupled longitudinal braking to the drift steering model.
+        boolean dynamic = hand || Boolean.TRUE.equals(feedback.serverSpin())
+                || driveRequested && !foot;
+        if (dynamic) sink.requestDrift();
         // A dedicated foot brake never sends reverse throttle. FlyMe launch control
         // requires positive throttle + brake=true and zero analog pedal pressure.
         boolean overlap = !foot && gas > .05f && pressure > .05f;
-        boolean fallback = overlap && (!HAS_PEDALS || !sink.setBrakePressure(pressure));
+        boolean fallback = overlap && (!dynamic || !HAS_PEDALS || !sink.setBrakePressure(pressure));
         // The boolean pedal overrides analog pressure. Only use it for launch and legacy fallback.
-        boolean modulated = movingFoot && HAS_PEDALS && sink.setBrakePressure(pressure);
+        boolean modulated = movingFoot && dynamic && HAS_PEDALS && sink.setBrakePressure(pressure);
         boolean absApplied = control.abs && (foot ? modulated : !fallback);
         int interventions=(absApplied?1:0)|(control.tcs?2:0)|(control.esc?4:0)|(control.counter?8:0);
         telemetry = new Telemetry(currentGear, rpm, redline, interventions, feedback.serverSpin(), feedback.skid() >= 0);
-        float throttle = fallback ? 0 : foot || gas > .05f ? gas : -pressure;
+        float throttle = fallback ? 0 : foot || gas > .05f ? gas
+                : -(pressure + (slideCoast ? slideCoastBrake : 0));
         camera.update(ctx, settings, p, slip);
         if (HAS_TUNING) {
             if (DRIVE) PreviewApi.differential(sink,(float)settings.frontBias,
@@ -173,6 +189,7 @@ public final class GroundProvider implements GroundControlProvider {
         control.reset();
         telemetry = Telemetry.IDLE;
         gasKey = brakeKey = steering = 0;
+        slideCoastBrake = 0;
         camera.release();
     }
 

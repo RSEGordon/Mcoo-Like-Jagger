@@ -99,7 +99,7 @@ for profile in sys.argv[1:]:
         fly = template/'mods/flymetothemcoo-26.37.69+26.2.jar'
     surface = profile in ('gravel','sand','gravel_stock','gravel_native','sand_native','gravel_raw','sand_raw')
     spin_only = os.getenv('LAB_SPIN_ONLY') == '1'
-    turning = profile.startswith(('grip_', 'spin_', 'turn_'))
+    turning = profile.startswith(('grip_', 'spin_', 'turn_', 'brake_turn'))
     spin_pr = os.getenv('LAB_SPIN_PR') if turning or profile in ('plane_pad','droplet_pad','spin','power_drift','handbrake_drift','pedals','race_hud','wheel_assists','road_pad','drift','countersteer') else None
     if spin_pr:
         fly = Path(spin_pr)
