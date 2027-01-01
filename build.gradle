@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.mcoo'
-version = '3.1.14+26.2'
+version = '3.2.0+26.2'
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
@@ -37,6 +37,7 @@ jar { from sourceSets.preview.output }
 sourcesJar {
     includeEmptyDirs = false
     from sourceSets.preview.allSource
+    from('tools/draw_camera.py') { into 'tools' }
     from('branding') { into 'branding' }
     from('src/main/vue') { into 'vue' }
 }
@@ -67,6 +68,11 @@ tasks.register('settingsTest', JavaExec) {
     mainClass = 'dev.mcoo.aerobatics.config.SettingsTest'
     enableAssertions = true
 }
+tasks.register('curveTest', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.mcoo.aerobatics.ui.ResponseCurveTest'
+    enableAssertions = true
+}
 tasks.register('padTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'dev.mcoo.aerobatics.input.PadInputTest'
@@ -90,7 +96,7 @@ tasks.register('wheelTest', JavaExec) {
 tasks.named('test') {
     // Executable tests use the JDK alone, no external test engine.
     enabled = false
-    dependsOn controllerTest, settingsTest, padTest, roadTest, roadGripTest, wheelTest
+    dependsOn controllerTest, settingsTest, curveTest, padTest, roadTest, roadGripTest, wheelTest
 }
 tasks.register('verifyMod') {
     dependsOn jar, sourcesJar
@@ -118,6 +124,12 @@ tasks.register('verifyMod') {
                     originalSvg.bytes
             assert metadata.version == expectedVersion
             assert zip.getInputStream(zip.getEntry(metadata.icon)).bytes == new File(resources, metadata.icon).bytes
+            ['flight', 'heli', 'road', 'ship'].each { vehicle ->
+                assert zip.getEntry("assets/mcoo_like_jagger/textures/gui/camera/${vehicle}.png")
+            }
+            ['fsh', 'vsh'].each { ext ->
+                assert zip.getEntry("assets/mcoo_like_jagger/shaders/vision/highlight.${ext}")
+            }
             assert zip.getEntry('mcoo_like_jagger.mixins.json')
             assert zip.getEntry('dev/mcoo/aerobatics/AerobaticsClient.class')
             assert zip.getEntry('dev/mcoo/aerobatics/ui/generated/ControlPanelAotScene.class')

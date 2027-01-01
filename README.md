@@ -4,22 +4,22 @@
 
 **简体中文** · [English](README.en.md)
 
-**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.1.14**
+**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.2.0**
 
 Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄飞特技、开直升机、驾驶航天器，也可以给每辆车单独设置驾驶辅助，在赛车仪表上看挡位、转速和漂移得分。
 
-[下载 3.1.14](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.14%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
+[下载 3.2.0](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.0%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
 
 ## 安装与首次使用
 
-**升级到 3.1.14**　先关闭游戏，确认 HiOre 已升级至 26.70.90 或更新版本，再用 [mcoo-like-jagger-3.1.14+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.14%2B26.2/mcoo-like-jagger-3.1.14%2B26.2.jar) 替换客户端 `mods` 中的旧版 Jagger。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
+**升级到 3.2.0**　先关闭游戏，确认 HiOre 已升级至 26.70.90 或更新版本，再用 [mcoo-like-jagger-3.2.0+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.2.0%2B26.2/mcoo-like-jagger-3.2.0%2B26.2.jar) 替换客户端 `mods` 中的旧版 Jagger。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
 
 **第一次安装？** 先确认游戏版本为 Minecraft Java 26.2，再准备以下组件。每个模组只保留一个版本。
 
 | 位置 | 需要安装 |
 | --- | --- |
 | 客户端运行环境 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0 |
-| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、[HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2、Jagger 3.1.14 |
+| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、[HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2、Jagger 3.2.0 |
 | 多人服务器 | 兼容的 FlyMe、对应依赖和载具包。**Jagger 只装在客户端** |
 | 可选扩展 | 手柄用 [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 和 YACL。飞行仪表可用 FlightAssistant Continued 及其依赖 |
 
@@ -27,7 +27,13 @@ Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄�
 
 在世界里按 **H** 打开 HiOre「模组中心」，选择白色标志旁的 **Mcoo Like Jagger**。也可以按 **V** 打开 FlyMe 机库，从切换模组菜单进入。改过按键时使用自己的绑定。
 
-左侧切换载具，右上角只开关当前页的驾驶模式。调节摇杆曲线时，图上会显示半程输入对应的输出。打开「镜头与显示」可预览偏移。普通设置自动保存，工坊调校需要单独提交。
+**3.2.0 默认使用 HUD 布局。** 在左上角的白色圆形标志和 JAGGER 字标下选择载具，右上角的开关只影响当前页的驾驶模式。左下角的四格图标打开「模组中心」，**×** 关闭设置。
+
+- **整理窗口**　拖动标题栏移动设置或预览窗口。点 **−** 收起，再点左栏的对应图标还原。底部的「复位布局」可一次还原两个窗口。
+- **调节曲线和镜头**　在摇杆或转向曲线图上按住鼠标上下拖动，查看半程输入对应的输出。打开「镜头与显示」，从载具后方预览镜头偏移和远近。
+- **切换布局**　点底部的「经典」可使用「切换模组」入口。在经典布局左侧点「切换至 HUD」即可返回。
+
+普通设置自动保存，工坊调校需要单独提交。
 
 | 想做什么 | 在设置里怎么选 |
 | --- | --- |
@@ -306,7 +312,7 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '.sandbox/gradle'
 .\gradlew.bat --no-daemon --max-workers 2 clean build
 ```
 
-已安装 Gradle 9.9.3 的机器可用 `gradle --offline --no-daemon --max-workers 2 clean build`。输出在 `build/libs`。自包含断言分别在 `controllerTest`、`settingsTest`、`roadTest`、`wheelTest` 和 `padTest` 执行，另有 `verifyMod` 审核 JAR。没有额外的 JUnit 测试引擎。
+已安装 Gradle 9.9.3 的机器可用 `gradle --offline --no-daemon --max-workers 2 clean build`。输出在 `build/libs`。自包含断言分别在 `controllerTest`、`settingsTest`、`curveTest`、`roadTest`、`roadGripTest`、`wheelTest` 和 `padTest` 执行，另有 `verifyMod` 审核 JAR。没有额外的 JUnit 测试引擎。
 
 新工作区需要先准备依赖。将下面文件放到一个目录中，用 Python 3 运行 `python tools/prepare.py "<本机 .minecraft>" "<依赖目录>"`。脚本针对 Windows x64 的 `versions/26.2-Fabric 0.19.3`，提取官方和预览版两套 API。加上 `--test-assets` 可另外复制本地资源并生成测试包。
 
@@ -327,7 +333,7 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '.sandbox/gradle'
 | 键盘默认键、设置页顺序 | `input/VehicleBindings`。控制逻辑按名称读取，旧探针依赖 `all` 列表顺序 |
 | 手柄动作与输入层 | `integration/ControlifyCompat.Action`。枚举名的小写形式是持久化 ID；同时检查语言文件和默认映射 |
 | 飞行控制 | `integration/FlightProvider` 管理接管、鼠标和相机，按 tick 将 `FlightFrame` 交给 `AircraftControls`、`HelicopterControls` 或 `SpaceshipControls`。算法在 `control/` |
-| 设置、改键与车库 | `src/main/vue/ControlPanel.vue` 负责布局，`ui/HiOreHub` 注册入口和本地透明 SVG。`ui/AerobaticsScreen` 管理页面切换和保存，控件分属 `FlightPage`、`GroundPage`、`CameraPage`、`GaragePage` 和 `BindingEditor` |
+| 设置、改键与车库 | `src/main/vue/ControlPanel.vue` 负责经典布局和车库，`ui/VisionLayout` 与 `ui/VisionMotion` 负责 HUD 布局和窗口交互。`ui/HiOreHub` 注册入口和本地透明 SVG。`ui/AerobaticsScreen` 管理页面切换和保存，控件分属 `FlightPage`、`GroundPage`、`CameraPage`、`GaragePage` 和 `BindingEditor` |
 | 设置、改键与车库 | `ui/AerobaticsScreen` 管理页面切换和保存，控件分属 `FlightPage`、`GroundPage`、`GaragePage` 和 `BindingEditor` |
 | 准星与仪表 | `ui/FlightHud`、`ui/RacingHud` 读取控制器快照 |
 | 配置兼容 | `config/Settings` 管理当前值，`RoadSetup` 映射旧车档案字段，`SettingsStore` 负责读写；修改后跑 `settingsTest` |

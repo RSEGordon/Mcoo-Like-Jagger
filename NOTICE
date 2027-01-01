@@ -1,6 +1,10 @@
 Mcoo Aerobatics for Minecraft Java 26.2
 SPDX-License-Identifier: GPL-3.0-only
 
+Curved HUD, input mapping and panel motion adapted from Clair de Mcoo 6.0.12
+RSEGordon, GPL-3.0-only, https://github.com/RSEGordon/Clair-de-Mcoo
+Rear-view vehicle line art created for Jagger using tools/draw_camera.py.
+
 Separately installed software (not included in the add-on)
 Fly Me to the Mcoo / public flight control API, GPL-3.0-only
 https://github.com/McooServers/FlyMetotheMcoo

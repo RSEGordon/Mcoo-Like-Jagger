@@ -16,11 +16,15 @@ import dev.hiore.adapter262.OreGuiScale;
 import dev.hiore.api.FitPolicy;
 import dev.hiore.components.ComponentContext;
 import dev.hiore.components.LiteralText;
+import dev.hiore.components.IconRegistry;
+import dev.hiore.components.platform.IRenderContext;
 import dev.hiore.components.OreIcon;
 import dev.hiore.components.OreLabel;
 import dev.hiore.components.OreModSwitcherDrawer;
 import dev.hiore.components.OreWidget;
 import dev.hiore.components.TextAlign;
+import dev.hiore.components.platform.IInputEvent;
+import dev.hiore.components.platform.InputEvent;
 import dev.hiore.components.platform.TextMetrics;
 import dev.hiore.components.scene.SceneBuilder;
 import dev.hiore.core.geom.Insets;
@@ -32,16 +36,20 @@ import dev.mcoo.aerobatics.AerobaticsClient;
 import dev.mcoo.aerobatics.config.Settings;
 import dev.mcoo.aerobatics.config.WorkshopDraft;
 import dev.mcoo.aerobatics.ui.generated.ControlPanelAotScene;
+import dev.mcoo.aerobatics.ui.VisionDynamics.Role;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
+import org.joml.Vector2f;
 
-/** One mounted HiOre host for the whole Vue settings panel, including the garage draft. */
-public final class AerobaticsScreen extends Screen {
+/** One HiOre host per screen, with a shared set of controls for the HUD and classic layout. */
+public final class AerobaticsScreen extends Screen implements VisionSurface.Host {
     private static final String ID = AerobaticsClient.MOD_ID + ":settings";
     private static final String UI = AerobaticsClient.MOD_ID + ".ui.";
     private static final int WIDTH = 768, HEIGHT = 464;
@@ -77,6 +85,11 @@ public final class AerobaticsScreen extends Screen {
     private BindingEditor editor;
     private HiOreHost host;
     private OreWidget layout;
+    private final VisionSurface surface = new VisionSurface();
+    private VisionMotion stage;
+    private VisionLayout hud;
+    private boolean classic;
+    private boolean switchTheme;
     private Runnable restoreFont;
     private Runnable refreshStatus = () -> {};
     private OreLabel saved;
@@ -129,22 +142,66 @@ public final class AerobaticsScreen extends Screen {
         if (editor != null) editor.cancel();
         if (restoreFont == null) restoreFont = HiOreHub.useFont();
         if (host != null && host.isMounted()) host.unmount();
+        surface.close();
+        layout = null;
+        stage = null;
+        classic = AerobaticsClient.settings().classicPanel;
+        hud = !classic && garage == null ? VisionLayout.fit(minecraft.getWindow()) : null;
+        if (hud != null) {
+            host = HiOreHost.mount(this, SceneBuilder.create(hud.width(), hud.height()).theme(Panel.VISION)
+                    .preferredGuiScale(hud.scale()).fitPolicy(FitPolicy.CONTAIN)
+                    .minFitScale(.1f).maxFitScale(1).fitMargin(4)
+                    .padding(Space.NONE).gap(Space.NONE).build().withTransparentRoot());
+        } else {
+            mountForm();
+        }
+        rebuild();
+        if (garage == null) BindingEditor.bindInput(this, () -> editor);
+    }
+
+    private void mountForm() {
         // HiOre renders HD glyphs at a minimum of 1 physical pixel per design
         // unit. Spend the outer margin first on small windows (e.g. 854 x 480).
         int scale = OreGuiScale.scale();
         int margin = Math.clamp(Math.min(OreGuiScale.width() * scale - WIDTH,
                 OreGuiScale.height() * scale - HEIGHT) / (2 * scale), 0, 12);
-        host = HiOreHost.mount(this, SceneBuilder.create(WIDTH, HEIGHT).theme(Panel.THEME)
+        host = HiOreHost.mount(this, SceneBuilder.create(WIDTH, HEIGHT).theme(classic ? Panel.THEME : Panel.VISION)
                 .fitPolicy(FitPolicy.CONTAIN).maxFitScale(16).fitMargin(margin)
                 .padding(Space.NONE).gap(Space.NONE).build().withTransparentRoot());
-        layout = null;
-        rebuild();
-        if (garage == null) BindingEditor.bindInput(this, () -> editor);
+    }
+
+    @Override public boolean hasVisionSurface() { return surface.active(); }
+    public Vector2f projected(float x, float y) { return surface.projected(x,y); }
+    public boolean exiting() { return stage != null && stage.closing(); }
+
+    public IInputEvent adjustPointer(IInputEvent event) {
+        if (stage == null) return event;
+        stage.input(event.kind());
+        return switch (event.kind()) {
+            case POINTER_MOVE, POINTER_DOWN, POINTER_UP, WHEEL -> {
+                var p = surface.pointer(event.x(), event.y(), hud.scale());
+                yield p == null ? event : new InputEvent(event.kind(), p.x, p.y, event.code(),
+                        event.modifiers(), event.character());
+            }
+            default -> event;
+        };
+    }
+
+    @Override protected void extractBlurredBackground(GuiGraphicsExtractor graphics) {
+        if (classic || minecraft.level == null) super.extractBlurredBackground(graphics);
+    }
+
+    @Override protected void extractMenuBackground(GuiGraphicsExtractor graphics) {
+        if (classic) super.extractMenuBackground(graphics);
+        else if (minecraft.level == null || surface.fallbackBackdrop()
+                || host != null && host.scene().tree().overlayManager().top() != null) {
+            graphics.fill(0, 0, width, height, 0x91000000);
+        }
     }
 
     private ComponentContext newContext() {
         var source = new Fabric26TextSource();
-        var theme = Panel.THEME;
+        var theme = classic ? Panel.THEME : Panel.VISION;
         var metrics = new Fabric26TextMeasurer(source, theme);
         return new ComponentContext(theme, source, (text, role, width) -> {
             var m = metrics.measure(text, role, width > 2 ? width - 2 : width);
@@ -167,9 +224,19 @@ public final class AerobaticsScreen extends Screen {
         }
         editor = garage == null ? new BindingEditor(page) : null;
         var context = newContext();
-        if (layout == null) host.scene().root().addChild(Panel.backdrop(context, WIDTH, HEIGHT));
+        var root = host.scene().root();
+        host.scene().tree().clearFocus();
+        if (layout != null) root.removeChild(layout);
+        if (hud == null && layout == null) root.addChild(Panel.backdrop(context, WIDTH, HEIGHT));
+        layout = hud == null ? buildForm(context) : buildHud(context);
+        root.addChild(layout);
+        host.scene().layout(new Rect2f(0, 0, hud == null ? WIDTH : hud.width(), hud == null ? HEIGHT : hud.height()));
+        refreshStatus.run();
+    }
+
+    private OreWidget buildForm(ComponentContext context) {
         Panel brand = new Panel(context, 136, 60);
-        Panel navigation = new Panel(context, 136, 204);
+        Panel navigation = new Panel(context, 136, garage == null ? 232 : 204);
         Panel links = new Panel(context, 136, 76);
         Panel header = new Panel(context, 576, 44);
         Panel tabs = new Panel(context, 576, 28);
@@ -187,18 +254,8 @@ public final class AerobaticsScreen extends Screen {
             footer.rule(0, 0, 576);
             saved = footer.label("", TypeRole.LABEL, 432, 6, 144, 1, TextAlign.END);
             refreshSaved();
-            var hint = footer.note("", 0, 6, 421, 2);
-            switch (section) {
-                case CONTROL, AIDS -> {
-                    if (page == Page.GROUND) {
-                        refreshStatus = new GroundPage(this, settings).build(body, hint, section, carId);
-                    } else {
-                        refreshStatus = new FlightPage(this, settings).build(body, hint, page);
-                    }
-                }
-                case BINDINGS -> editor.build(body, hint);
-                case CAMERA -> new CameraPage(this, settings).build(body, hint, page);
-            }
+            navigation.button(tr("hud_style"), 4, 205, 128, () -> switchTheme = true);
+            populate(body, footer.note("", 0, 6, 421, 2));
         }
         var model = new ControlPanelAotScene()
                 .slot("brand", ctx -> brand).slot("navigation", ctx -> navigation)
@@ -209,15 +266,89 @@ public final class AerobaticsScreen extends Screen {
                 }).slot("links", ctx -> links)
                 .slot("header", ctx -> header).slot("sections", ctx -> tabs)
                 .slot("content", ctx -> body).slot("footer", ctx -> footer).scene();
-        var root = host.scene().root();
-        host.scene().tree().clearFocus();
-        if (layout != null) root.removeChild(layout);
-        layout = model.withTransparentRoot().instantiate(context).root();
-        layout.style().width(WIDTH).height(HEIGHT).padding(new Insets(0, 0, 0, 0)).gap(0);
-        root.addChild(layout);
-        host.scene().layout(new Rect2f(0, 0, WIDTH, HEIGHT));
-        refreshStatus.run();
+        var form = model.withTransparentRoot().instantiate(context).root();
+        form.style().width(WIDTH).height(HEIGHT).padding(new Insets(0, 0, 0, 0)).gap(0);
+        return form;
     }
+
+    private void populate(Panel body, OreLabel hint) {
+        switch (section) {
+            case CONTROL, AIDS -> {
+                if (page == Page.GROUND) {
+                    refreshStatus = new GroundPage(this, settings).build(body, hint, section, carId);
+                } else {
+                    refreshStatus = new FlightPage(this, settings).build(body, hint, page);
+                }
+            }
+            case BINDINGS -> editor.build(body, hint);
+            case CAMERA -> new CameraPage(this, settings).build(body, hint, page);
+        }
+    }
+
+    private VisionMotion buildHud(ComponentContext context) {
+        var next = new VisionMotion(context, hud, surface);
+        var rail = new Panel(context, VisionLayout.RAIL, VisionLayout.SIDE_H);
+        var navigation = rail.put(new Panel(context, 136, 204), 12, 78, 136, 204);
+        var links = rail.put(new Panel(context, 136, 76), 12, 354, 136, 76);
+        rail.put(new OreIcon(context, HiOreHub.LOGO, 32), 16, 12, 32, 32);
+        rail.put(new OreWidget(context) {
+            @Override public void renderBackground(IRenderContext g) {
+                g.submitSvg(IconRegistry.getSvg(HiOreHub.WORDMARK), bounds(), Panel.ICE);
+            }
+        }, 54, 22, 90, 12);
+        rail.label("v" + VERSION, TypeRole.LABEL, 17, 48, 95);
+        rail.label("HUD", TypeRole.LABEL, 113, 48, 30, 1, TextAlign.END)
+                .setColorOverride(ColorRole.ACCENT_HIGHLIGHT);
+        rail.put(new HeadingTape(context, next), 16, 294, 128, 46);
+        rail.rule(16, 68, 128);
+        var main = new Panel(context, VisionLayout.MAIN, VisionLayout.SIDE_H);
+        var header = main.put(new Panel(context, 320, 52), 20, 12, 320, 52);
+        var top = new Panel(context, hud.barWidth(), VisionLayout.BAR);
+        buildNavigation(navigation, links, header, top);
+        var bottom = new Panel(context, top.width, top.height);
+        bottom.button(tr("classic_style"), 10, 10, 58, () -> switchTheme = true);
+        bottom.button(tr("reset_layout"), 74, 10, 84, next::reset);
+        saved = bottom.label("", TypeRole.LABEL, 164, 15, bottom.width-236, 1, TextAlign.CENTER);
+        refreshSaved();
+        bottom.button(tr("done"), bottom.width-66, 10, 56, this::onClose)
+                .setVariant(dev.hiore.theme.ButtonVariant.PRIMARY);
+        var body = new Panel(context, 576, 298);
+        var aux = new Panel(context, section == Section.CAMERA ? hud.barWidth() : VisionLayout.AUX,
+                VisionLayout.AUX_H);
+        aux.put(new OreIcon(context, HiOreHub.key("scope"), 14), 16, 9, 14, 14);
+        aux.label(tr(switch (section) {
+            case CONTROL -> switch (page) {
+                case GROUND -> "driving_options";
+                case SHIP -> "flight_guide";
+                default -> "assist_response";
+            };
+            case AIDS -> "steering_response";
+            case BINDINGS -> "input_guide";
+            case CAMERA -> "camera";
+        }), TypeRole.BODY, 38, 10, aux.width - 80);
+        main.rule(22, 380, 314);
+        var hint = main.note("", 22, 395, 314, 3);
+        populate(body, hint);
+        // The two classic columns become independent panels without rebuilding any control.
+        for (var child : List.copyOf(body.children())) {
+            var card = (Panel)child;
+            boolean primary = card.style().insetLeft() == 0;
+            int y = Math.round(card.style().insetTop()) + (primary ? 66 : 32);
+            body.removeChild(card);
+            var target = primary ? main : aux;
+            target.put(card, (target.width-card.width)/2, y, card.width, card.height);
+        }
+        next.place(aux, hud.centerX()-aux.width/2, (hud.height()-aux.height)/2, Role.AUX);
+        next.place(main, hud.mainX(), hud.sideY(), Role.MAIN);
+        next.place(rail, hud.edge(), hud.sideY(), Role.RAIL);
+        next.place(top, hud.centerX()-top.width/2, hud.sideY(), Role.TOP);
+        next.place(bottom, hud.centerX()-bottom.width/2, hud.sideY()+main.height-bottom.height, Role.BOTTOM);
+        next.inherit(stage);
+        stage = next;
+        return next;
+    }
+
+    int previewWidth() { return hud == null ? 248 : hud.barWidth()-24; }
 
     private void buildNavigation(Panel navigation, Panel links, Panel header, Panel tabs) {
         navigation.label(tr("vehicles"), TypeRole.LABEL, 10, 5, 120);
@@ -230,15 +361,17 @@ public final class AerobaticsScreen extends Screen {
                 rebuild();
             }, 0, 25 + target.ordinal() * 42, 136, 36);
         }
-        links.rule(4, 0, 128);
-        new NavItem(links, "switch", "switch", tr("switch"), false, () -> host.openModSwitcher(ID),
-                0, 8, 136, 32);
-        new NavItem(links, "hub", "hub", tr("hub"), false, () -> {
+        Runnable openHub = () -> {
             var mc = Minecraft.getInstance();
             HiOreModHubScreen.open(mc.level == null ? new TitleScreen() : null);
-        }, 0, 43, 136, 32);
-        header.label(tr(page.key + "_title"), TypeRole.TITLE, 0, 1, 350);
-        header.label(tr(page.key + "_intro"), TypeRole.LABEL, 0, 30, 362);
+        };
+        if (hud == null) {
+            NavItem.shortcuts(links, "switch", () -> host.openModSwitcher(ID), "hub", openHub);
+        } else {
+            NavItem.shortcuts(links, "hub", openHub, "close", this::onClose);
+        }
+        header.label(tr(page.key + "_title"), TypeRole.TITLE, 0, 1, hud == null ? 350 : 152);
+        header.label(tr(page.key + "_intro"), TypeRole.LABEL, 0, 30, hud == null ? 362 : 316);
         boolean enabled = switch (page) {
             case FLIGHT -> settings.enabled;
             case GROUND -> settings.groundEnabled;
@@ -246,7 +379,7 @@ public final class AerobaticsScreen extends Screen {
             case HELI -> settings.heliEnabled;
         };
         // The visible page owns its toggle even when another vehicle is being piloted.
-        var mode = header.toggle(tr(page.key + "_mode"), 393, 10, 142, enabled, on -> {
+        var mode = header.toggle(tr(page.key + "_mode"), hud == null ? 393 : 157, hud == null ? 10 : 1, 142, enabled, on -> {
             switch (page) {
                 case FLIGHT -> settings.enabled = on;
                 case GROUND -> settings.groundEnabled = on;
@@ -257,17 +390,20 @@ public final class AerobaticsScreen extends Screen {
             if (page == Page.GROUND && section == Section.CONTROL) rebuild();
         }, TextAlign.END);
         mode.setEnabled(page != Page.GROUND || AerobaticsClient.groundAvailable());
-        tabs.rule(0, 27, 576);
-        int x = 0;
+        if (hud == null) tabs.rule(0, 27, 576);
+        int count = page == Page.GROUND ? 4 : 3;
+        int cell = (tabs.width-12)/count;
+        int x = hud == null ? 0 : (tabs.width - cell*count)/2;
         for (Section target : Section.values()) {
             if (target == Section.AIDS && page != Page.GROUND) continue;
             String label = target == Section.CONTROL && page == Page.GROUND ? "quick" : target.key;
+            if (hud != null && page == Page.GROUND) label = "short_" + label;
             var tab = new NavItem(tabs, target.key, null, tr(label), target == section, () -> {
                 if (target == section || editor.capturing() >= 0) return;
                 section = target;
                 rebuild();
-            }, x, 0, 0, 28);
-            x += Math.round(tab.style().width()) + 13;
+            }, x, hud == null ? 0 : 7, hud == null ? 0 : cell-2, 28);
+            x += hud == null ? Math.round(tab.style().width()) + 13 : cell;
         }
     }
 
@@ -297,6 +433,21 @@ public final class AerobaticsScreen extends Screen {
 
     @Override public void tick() {
         super.tick();
+        if (exiting()) {
+            if (stage.finished() && minecraft.gui.screen() == this) minecraft.gui.setScreen(parent);
+            return;
+        }
+        if (switchTheme) {
+            switchTheme = false;
+            settings.classicPanel = !classic;
+            // A style-only change must not create a tuning override for a mounted car.
+            if (pendingSave > 0) changed();
+            else AerobaticsClient.changed();
+            var replacement = new AerobaticsScreen(page, null, parent);
+            replacement.section = section;
+            minecraft.gui.setScreen(replacement);
+            return;
+        }
         if (garage != null) return;
         if (page == Page.GROUND && !Objects.equals(carId, currentCar())) {
             rebuild();
@@ -312,7 +463,7 @@ public final class AerobaticsScreen extends Screen {
 
     @Override public void onClose() {
         if (garage != null && HiOreScreenRegistry.open("flymetothemcoo:garage")) return;
-        Minecraft.getInstance().gui.setScreen(parent);
+        if (stage == null || !stage.beginExit()) Minecraft.getInstance().gui.setScreen(parent);
     }
 
     @Override public void removed() {
@@ -322,6 +473,8 @@ public final class AerobaticsScreen extends Screen {
             restoreFont.run();
             restoreFont = null;
         }
+        stage = null;
+        surface.close();
         super.removed();
     }
 

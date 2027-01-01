@@ -8,6 +8,7 @@ public final class Settings implements Cloneable {
     public static final String SPACESHIP = "SPACESHIP";
     public static final double CAMERA_SIDE_LIMIT = 8;
     public static final double CAMERA_DISTANCE_LIMIT = 16;
+    public boolean classicPanel;
     public boolean enabled;
     public boolean heliEnabled, heliHud = true;
     public static final double HELI_PITCH=.15, HELI_ROLL=.17, HELI_STEP=.030;

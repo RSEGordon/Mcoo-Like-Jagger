@@ -4,22 +4,22 @@
 
 [简体中文](README.md) · **English**
 
-**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.1.14**
+**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.2.0**
 
 Jagger is a client-side add-on for Fly Me to the Mcoo (FlyMe). Fly loops, hover a helicopter, or pilot a starship with a keyboard and mouse or a controller. On the ground, set up driver assists for each car and track your gears, RPM, and drift score on the race HUD.
 
-[Download 3.1.14](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.1.14%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
+[Download 3.2.0](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.0%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
 
 ## Getting started
 
-**Upgrading to 3.1.14?** Close Minecraft, check that HiOre is version 26.70.90 or later and replace the old Jagger file in the client’s `mods` folder with [mcoo-like-jagger-3.1.14+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.1.14%2B26.2/mcoo-like-jagger-3.1.14%2B26.2.jar). Settings, vehicle profiles and key bindings carry over. Skip the `-sources` archive.
+**Upgrading to 3.2.0?** Close Minecraft, check that HiOre is version 26.70.90 or later and replace the old Jagger file in the client’s `mods` folder with [mcoo-like-jagger-3.2.0+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.2.0%2B26.2/mcoo-like-jagger-3.2.0%2B26.2.jar). Settings, vehicle profiles and key bindings carry over. Skip the `-sources` archive.
 
 **First time?** Use Minecraft Java 26.2 and install one copy of each mod in the appropriate `mods` folder.
 
 | Where | What to install |
 | --- | --- |
 | Client runtime | Java 25, Fabric Loader ≥ 0.19.3, Fabric API ≥ 0.159.0 |
-| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, [HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2, Jagger 3.1.14 |
+| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, [HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2, Jagger 3.2.0 |
 | Multiplayer server | A compatible FlyMe build, its dependencies, and vehicle packs. **Install Jagger on the client only.** |
 | Optional extras | For controllers, install [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 and YACL. For flight instruments, install FlightAssistant Continued and its dependencies. |
 
@@ -27,7 +27,13 @@ Jagger is a client-side add-on for Fly Me to the Mcoo (FlyMe). Fly loops, hover 
 
 Press **H** in a world to open the HiOre mod hub and choose **Mcoo Like Jagger** next to the white logo. You can also open the FlyMe hangar with **V** and use its mod switcher. Use your own keys if you changed the defaults.
 
-Select a vehicle on the left. The top-right switch affects that vehicle type only. The stick curve preview shows the output at half travel. **Camera & HUD** previews framing as you adjust offsets. Settings save automatically. Submit workshop edits separately.
+**Jagger 3.2.0 opens settings in the HUD layout by default.** Choose a vehicle below the circular white logo and JAGGER wordmark at the top left. The top-right switch affects that vehicle type only. At the bottom left, the grid icon opens the **Mod hub** and **×** closes settings.
+
+- **Arrange windows.** Drag the title bar of the settings or preview window to move it. Click **−** to minimize the window, then click its sidebar icon to restore it. **Reset layout** restores both windows.
+- **Adjust response and framing.** Drag up or down on the stick or steering curve to change the output at half travel. Open **Camera & HUD** (**Camera** on the ground vehicle tab) to preview offsets and distance from behind the vehicle.
+- **Change layouts.** Select **Classic** at the bottom to access **Switch mod**. Choose **Use HUD** in the classic sidebar to switch back.
+
+Settings save automatically. Submit workshop edits separately.
 
 | What you want to do | Where to start |
 | --- | --- |
@@ -321,7 +327,7 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '.sandbox/gradle'
 .\gradlew.bat --no-daemon --max-workers 2 clean build
 ```
 
-With Gradle 9.9.3 installed and dependencies cached, you can also use `gradle --offline --no-daemon --max-workers 2 clean build`. Output goes to `build/libs`. The `controllerTest`, `settingsTest`, `roadTest`, `wheelTest`, and `padTest` tasks run standalone assertions without a JUnit engine. `verifyMod` checks the JAR.
+With Gradle 9.9.3 installed and dependencies cached, you can also use `gradle --offline --no-daemon --max-workers 2 clean build`. Output goes to `build/libs`. The `controllerTest`, `settingsTest`, `curveTest`, `roadTest`, `roadGripTest`, `wheelTest`, and `padTest` tasks run standalone assertions without a JUnit engine. `verifyMod` checks the JAR.
 
 </details>
 
@@ -336,7 +342,7 @@ Start in `src/main/java/dev/mcoo/aerobatics`. The original package name preserve
 | Controller actions and input layers | `integration/ControlifyCompat.Action`. Lowercase enum names are persistent IDs. Check translations and default mappings together |
 | Flight | `integration/FlightProvider` manages control, mouse input, and the camera. Each tick it passes a `FlightFrame` to `AircraftControls`, `HelicopterControls`, or `SpaceshipControls` in `control/` |
 | Driving | `integration/GroundProvider` connects to FlyMe. `control/RoadControl` handles assists and gears. `integration/GroundCamera` handles the camera |
-| Settings, bindings, and garage | `src/main/vue/ControlPanel.vue` defines the layout. `ui/HiOreHub` registers the launcher and transparent SVG. `ui/AerobaticsScreen` handles navigation and saving. See `FlightPage`, `GroundPage`, `CameraPage`, `GaragePage` and `BindingEditor` for controls |
+| Settings, bindings, and garage | `src/main/vue/ControlPanel.vue` defines the classic and garage layouts. `ui/VisionLayout` and `ui/VisionMotion` handle the HUD layout and window controls. `ui/HiOreHub` registers the launcher and transparent SVG. `ui/AerobaticsScreen` handles navigation and saving. See `FlightPage`, `GroundPage`, `CameraPage`, `GaragePage` and `BindingEditor` for controls |
 | HUD and reticle | `ui/FlightHud` and `ui/RacingHud` read controller snapshots |
 | Settings compatibility | `config/Settings` holds current values, `RoadSetup` maps legacy vehicle fields, and `SettingsStore` handles persistence. Run `settingsTest` after changes |
 | FlyMe compatibility | `integration/FlyMeCapabilities` detects features. Keep legacy PR signatures in `PreviewApi` under `src/preview` |

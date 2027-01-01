@@ -86,8 +86,8 @@ final class GroundPage {
         option(left, "counter", 199, settings.counterAssist, v -> settings.counterAssist = v, available);
         var connection = left.note("", 16, 258, 284, 3);
         var steering = new Tuning(screen, body.card(328, 0, 248, 98), "steering", "reset_tuning", 42);
-        steering.add("road_curve", settings.groundCurve, 0, -1, 1, "%+.2f", v -> settings.groundCurve = v);
-        new ResponsePlot(body.card(328, 110, 248, 188), true, () -> settings.groundCurve);
+        var plot = new ResponsePlot(body.card(328, 110, 248, 188), ResponseCurve.ROAD, () -> settings.groundCurve);
+        steering.curve("road_curve", settings.groundCurve, 0, v -> settings.groundCurve = v, plot);
         return () -> {
             boolean live = wheels && GroundProvider.wheelsAvailable();
             connection.setColorOverride(live ? ColorRole.TOAST_SUCCESS_ACCENT : ColorRole.TEXT_SECONDARY);

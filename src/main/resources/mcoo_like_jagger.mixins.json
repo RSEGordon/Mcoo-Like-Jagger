@@ -4,7 +4,7 @@
   "package": "dev.mcoo.aerobatics.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "HiOreToolIconMixin",
+    "HiOreToolIconMixin", "HiOreInputMixin", "GuiRendererMixin",
     "CockpitCameraMixin", "VehicleLookMixin", "KeyMappingMixin", "MouseHandlerMixin",
     "PausedFlyInputMixin", "PausedFlyTelemetryMixin",
     "FlightAssistantProjectionMixin", "FlightAssistantScreenSpaceMixin", "FlightAssistantPitchBarsMixin"
