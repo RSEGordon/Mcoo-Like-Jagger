@@ -8,15 +8,9 @@
 
 Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄飞特技、开直升机、驾驶航天器，也可以给每辆车单独设置驾驶辅助，在赛车仪表上看挡位、转速和漂移得分。
 
-[下载 3.2.1](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.1%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
+[下载 3.2.1](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.1%2B26.2) · [快速开始](#快速开始) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
 
-## 30 秒上手
-
-1. 确认客户端使用 **Minecraft Java 26.2、Java 25、Fabric Loader 0.19.3+ 和 Fabric API 0.159.0+**。
-2. 安装兼容的 [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) 和 [HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2)，把 [Jagger 3.2.1](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.1%2B26.2) 的运行版 JAR 放进客户端 `mods/`。Jagger 只装客户端。
-3. 进入世界后按 **H** 打开 HiOre「模组中心」，选择 **Mcoo Like Jagger**。第一次开车可在「地面载具 → 快速设置」选择 **日常**。
-
-## 安装与首次使用
+## 快速开始
 
 **第一次安装？** 先确认游戏版本为 Minecraft Java 26.2，再准备以下组件。每个模组只保留一个版本。
 
@@ -351,5 +345,9 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '.sandbox/gradle'
 
 </details>
 
-代码按 [GPL-3.0-only](LICENSE) 发布。
 
+---
+
+**Mcoo 系列**：[One Mcoo in Time](https://github.com/RSEGordon/One-Mcoo-in-Time) · [Clair de Mcoo](https://github.com/RSEGordon/Clair-de-Mcoo) · [Clair de Mcoo: Sillage](https://github.com/RSEGordon/Clair-de-Mcoo-Sillage) · **Mcoo Like Jagger**
+
+[GPL-3.0-only](LICENSE) · RSEGordon
