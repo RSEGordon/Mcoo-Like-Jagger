@@ -52,9 +52,9 @@ abstract class CockpitCameraMixin {
         var pose = AerobaticsClient.cameraAttitude();
         if (vehicle == null || pose == null) return;
 
-        // The proxy's box stays upright, but the rendered center rolls with the hull.
-        var localCenter = vehicle.getBoundingBox().getCenter().subtract(vehicle.position());
-        var center = new Vector3f((float) localCenter.x, (float) localCenter.y, (float) localCenter.z)
+        // Start from the authored local centre. A world-space proxy box may already
+        // follow the hull, and uses the last tick rather than the interpolated attitude.
+        var center = new Vector3f(0, vehicle.getBbHeight() * .5f, 0)
                 .rotateZ(pose.roll() * Mth.DEG_TO_RAD)
                 .rotateX(pose.pitch() * Mth.DEG_TO_RAD)
                 .rotateY(-pose.yaw() * Mth.DEG_TO_RAD);

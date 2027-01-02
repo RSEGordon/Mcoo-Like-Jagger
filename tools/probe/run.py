@@ -128,6 +128,13 @@ for profile in sys.argv[1:]:
     print('Dependencies:',fly.name,hiore.name,flush=True)
     shutil.copyfile(fly,game/'mods'/fly.name)
     shutil.copytree(template/'config',game/'config')
+    if profile in ('inverted_ship', 'inverted_plane'):
+        # Keep the originals read-only. Dimensions and mesh reference points in
+        # InvertedCheck are specific to these two revisions.
+        name_in_pack = 't65_starship_v1.1.2.zip' if profile == 'inverted_ship' else 'skylark_s1_v5.0.8.zip'
+        source = Path(os.environ['LAB_AIR_PACKS'])/name_in_pack
+        shutil.copyfile(source, game/'config/flymetothemcoo/packs'/source.name)
+        print('Lab pack:', source.name, flush=True)
     if profile in ('plane_feel', 'body_loop') and has_aero(fly):
         stage_airframe(game/'config/flymetothemcoo/packs/airplane.zip', profile == 'body_loop')
     drift_spin = os.getenv('LAB_DRIFT_SPIN', 'true' if profile == 'spin' or profile.startswith('spin_') else '')
@@ -307,6 +314,8 @@ overrideHeight:{h}
         command.remove('--disableMultiplayer')
     if os.getenv('LAB_TIMING') == '1':
         command[1:1] = ['-Dlab.timing=true','-Xlog:gc,safepoint:file=timing.log:time,uptime,level,tags']
+    if profile in ('inverted_ship', 'inverted_plane') and os.getenv('LAB_INVERTED_BASELINE') == '1':
+        command[1:1] = ['-Dlab.invertedBaseline=true']
     if os.getenv('LAB_ZGC') == '1':
         command[1:1] = ['-XX:+UseZGC']
     print('Run:',name,flush=True)

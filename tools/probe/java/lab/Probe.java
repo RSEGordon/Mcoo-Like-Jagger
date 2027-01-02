@@ -35,6 +35,8 @@ public final class Probe implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         if (!Files.isRegularFile(Path.of(".aero-test-only"))) throw new IllegalStateException("Wrong game directory");
+        if (PROFILE.equals("inverted_ship") || PROFILE.equals("inverted_plane"))
+            InvertedCheck.register(PROFILE.equals("inverted_ship"));
         if (PROFILE.equals("lifecycle")) {
             System.out.println("[LAB] existing providers=" + dev.flymetothemcoo.api.FlyMeApi.registeredFlightSimProviderCount());
             dev.flymetothemcoo.api.FlyMeApi.registerFlightSimProvider(new Lifecycle());
@@ -177,6 +179,8 @@ public final class Probe implements ClientModInitializer {
                 if(t>72) stop(mc);
             } else if (PROFILE.equals("ship_coast") || PROFILE.equals("ship_fallback") || PROFILE.startsWith("ship_gap")) {
                 if (ShipCheck.coast(mc, t, PROFILE)) stop(mc);
+            } else if (PROFILE.equals("inverted_ship") || PROFILE.equals("inverted_plane")) {
+                if (InvertedCheck.step(mc,t)) stop(mc);
             } else if (PROFILE.equals("starship")) {
                 if (ShipCheck.step(mc,t)) stop(mc);
             } else if (PROFILE.equals("droplet_pad")) {

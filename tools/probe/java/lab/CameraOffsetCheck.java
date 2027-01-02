@@ -62,10 +62,9 @@ final class CameraOffsetCheck {
 
     private static Vec3 renderedCenter(Minecraft client, VehicleAttitude pose) {
         var vehicle = client.player.getVehicle();
-        var offset = vehicle.getBoundingBox().getCenter().subtract(vehicle.position());
         var axes = new Quaternionf().rotationYXZ((float) Math.toRadians(-pose.yaw()),
                 (float) Math.toRadians(pose.pitch()), (float) Math.toRadians(pose.roll()));
-        var center = axes.transform(new Vector3f((float) offset.x, (float) offset.y, (float) offset.z));
+        var center = axes.transform(new Vector3f(0, vehicle.getBbHeight() * .5f, 0));
         return new Vec3(pose.x() + center.x, pose.y() + center.y, pose.z() + center.z);
     }
 

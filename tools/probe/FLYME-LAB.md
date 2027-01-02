@@ -1,5 +1,27 @@
 # Jagger 客户端实验
 
+## 飞船和固定翼倒飞贴地
+
+方块碰撞与触地由 FlyMe 服务端裁决。[FlyMe 的倒飞碰撞修复](https://github.com/McooServers/FlyMetotheMcoo/commit/04ec289b14ea7752b909f8a695e525a8dff30399) 基于 `26.91.168+26.2`。Jagger 3.2.2 从载具局部半高计算镜头中心，避免对已转动的碰撞箱重复施加横滚。只更新 Jagger 仍可复现穿地。
+
+按下节准备沙箱并构建 Jagger 和探针。使用单独的 PowerShell 会话，指定 HiOre 26.101.119、Fabric API 0.161.2 和两款载具包所在目录。探针从中只读复制 `t65_starship_v1.1.2.zip` 与 `skylark_s1_v5.0.8.zip`，每个新存档只加载对应的一个实测包。这两个版本的机身尺寸和模型顶点是探针的独立参照。
+
+```powershell
+$env:LAB_HIORE = (Get-Item -LiteralPath '<HiOre 26.101.119 JAR>').FullName
+$env:LAB_FABRIC_API_JAR = (Get-Item -LiteralPath '<Fabric API JAR>').FullName
+$env:LAB_AIR_PACKS = (Get-Item -LiteralPath '<载具包目录>').FullName
+$env:LAB_FLY = (Get-Item -LiteralPath '<FlyMe 26.91.168 原版 JAR>').FullName
+$env:LAB_INVERTED_BASELINE = '1'
+python -X utf8 tools/probe/run.py inverted_ship inverted_plane
+Remove-Item Env:LAB_INVERTED_BASELINE
+$env:LAB_FLY = (Get-Item -LiteralPath '<FlyMe 修复版 JAR>').FullName
+python -X utf8 tools/probe/run.py inverted_ship inverted_plane camera_roll
+```
+
+探针在超平坦世界定位玩家并召唤载具，随后只通过 Jagger 按键起飞、翻滚和下降。飞船翻转后继续按机身升力键压向地面，固定翼在离地 10 格后滚转，再轻拉机头进入倒飞下沉。负例要求复现机身埋入两格以上且代理箱仍直立。修复版检查两端的代理箱均转到机体原点下方，并在集成服核对首次触地。飞船压地 12 刻后反向加力，固定翼保持油门。两者都要在首次接触至少 20 刻后处于飞行状态，且箱底高于地面 1 格以上。
+
+每个实例的 `client.log` 中，`gap` 是旋转后定义箱最低角相对地面 Y = −60 的高度，`topGap` 使用飞船舱盖边框或云雀尾灯顶部顶点与服务端实际姿态独立计算。负值表示进入地面，倒飞触地容差为 0.02 格。该检查覆盖两个指定的静态参考点，未逐顶点检验动画中的机翼。
+
 ## 3.1.12 · HiOre 2.0 与 FlyMe 26.80.155
 
 按 [README](../../README.md#开发与测试) 准备依赖、测试资源和 Vue 编译器，先用 JDK 25 构建。以下命令在项目根目录执行，路径按本地依赖目录调整。只读入指定的 JAR 和样例包。每个场景在 `.sandbox/runs` 中独立启动一个隐藏的 26.2 客户端，不接入日常存档。请串行运行，避免多个集成服争用 CPU 造成遥测过期。
