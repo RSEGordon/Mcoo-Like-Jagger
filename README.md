@@ -10,9 +10,13 @@ Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄�
 
 [下载 3.2.1](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.1%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
 
-## 安装与首次使用
+## 30 秒上手
 
-**升级到 3.2.1**　先关闭游戏，确认 HiOre 已升级至 26.70.90 或更新版本，再用 [mcoo-like-jagger-3.2.1+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.2.1%2B26.2/mcoo-like-jagger-3.2.1%2B26.2.jar) 替换客户端 `mods` 中的旧版 Jagger。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
+1. 确认客户端使用 **Minecraft Java 26.2、Java 25、Fabric Loader 0.19.3+ 和 Fabric API 0.159.0+**。
+2. 安装兼容的 [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) 和 [HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2)，把 [Jagger 3.2.1](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.1%2B26.2) 的运行版 JAR 放进客户端 `mods/`。Jagger 只装客户端。
+3. 进入世界后按 **H** 打开 HiOre「模组中心」，选择 **Mcoo Like Jagger**。第一次开车可在「地面载具 → 快速设置」选择 **日常**。
+
+## 安装与首次使用
 
 **第一次安装？** 先确认游戏版本为 Minecraft Java 26.2，再准备以下组件。每个模组只保留一个版本。
 
@@ -24,6 +28,10 @@ Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄�
 | 可选扩展 | 手柄用 [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 和 YACL。飞行仪表可用 FlightAssistant Continued 及其依赖 |
 
 > 建议两端使用 [FlyMe 26.80.155](https://github.com/McooServers/FlyMetotheMcoo/releases/tag/v26.80.155%2B26.2)。航天器惯性滑行需要客户端和服务端都支持，旧连接保留巡航。ABS 和 TCS 还需要四轮反馈和声明了驱动布局的车包。
+
+### 从旧版升级
+
+先关闭游戏，确认 HiOre 已升级至 26.70.90 或更新版本，再用 [mcoo-like-jagger-3.2.1+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.2.1%2B26.2/mcoo-like-jagger-3.2.1%2B26.2.jar) 替换客户端 `mods` 中的旧版 Jagger。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
 
 在世界里按 **H** 打开 HiOre「模组中心」，选择白色标志旁的 **Mcoo Like Jagger**。也可以按 **V** 打开 FlyMe 机库，从切换模组菜单进入。改过按键时使用自己的绑定。
 
