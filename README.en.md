@@ -8,9 +8,9 @@
 
 Jagger is a client-side add-on for Fly Me to the Mcoo (FlyMe). Fly loops, hover a helicopter, or pilot a starship with a keyboard and mouse or a controller. On the ground, set up driver assists for each car and track your gears, RPM, and drift score on the race HUD.
 
-[Download 3.2.1](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.1%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
+[Download 3.2.1](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.1%2B26.2) · [Quick start](#quick-start) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
 
-## Getting started
+## Quick start
 
 **Upgrading to 3.2.1?** Close Minecraft, check that HiOre is version 26.70.90 or later and replace the old Jagger file in the client’s `mods` folder with [mcoo-like-jagger-3.2.1+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.2.1%2B26.2/mcoo-like-jagger-3.2.1%2B26.2.jar). Settings, vehicle profiles and key bindings carry over. Skip the `-sources` archive.
 
@@ -351,5 +351,9 @@ Start in `src/main/java/dev/mcoo/aerobatics`. The original package name preserve
 
 </details>
 
-Licensed under [GPL-3.0-only](LICENSE).
 
+---
+
+**Mcoo Series**: [One Mcoo in Time](https://github.com/RSEGordon/One-Mcoo-in-Time) · [Clair de Mcoo](https://github.com/RSEGordon/Clair-de-Mcoo) · [Clair de Mcoo: Sillage](https://github.com/RSEGordon/Clair-de-Mcoo-Sillage) · **Mcoo Like Jagger**
+
+[GPL-3.0-only](LICENSE) · RSEGordon
