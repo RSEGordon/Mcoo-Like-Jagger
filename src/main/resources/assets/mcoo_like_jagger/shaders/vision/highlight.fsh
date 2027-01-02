@@ -26,6 +26,9 @@ void main() {
     float d = max(max(slot-border.x,recess-border.y),bevel);
     float aa = max(.15,.55*fwidth(d));
     float coverage = 1.0-smoothstep(-aa,aa,d);
+#ifdef JAGGER_CUTOUT
+    fragColor = vec4(0.0, 0.0, 0.0, coverage*lightData.a);
+#else
     if (shadowOnly != 0) {
         if (d < -aa) discard;
         float falloff = max(0.0,d) / (1.55+0.66*lightData.r);
@@ -33,19 +36,18 @@ void main() {
         return;
     }
     if (coverage <= 0.0) discard;
-    float flags = floor(lightData.b*255.0+.5);
-    float hot = mod(flags,128.0)/127.0;
     vec2 p = local + extent;
     vec2 delta = (p - lightData.rg*extent*2.0) / vec2(62.0,52.0);
-    float pulse = hot * exp2(-dot(delta,delta));
+    float pulse = lightData.b * exp2(-dot(delta,delta));
     float shade = .5 - .5*local.y/extent.y;
     vec3 color = mix(vec3(.044,.052,.058),vec3(.10,.115,.119),shade);
     color += .014*pulse;
-    float alpha = (flags >= 128.0) ? 1.0 : (strip ? .71 : .61);
+    float alpha = strip ? .71 : .61;
 
     // One quiet hairline, with a soft falloff toward the inside of the panel.
     float rim = band(d+.48,.36,aa);
     float glow = exp2(-.20*d*d);
     color = mix(color,vec3(1.0),rim*(.28+.10*pulse) + glow*(.035+.025*pulse));
     fragColor = vec4(color,coverage*alpha*lightData.a);
+#endif
 }

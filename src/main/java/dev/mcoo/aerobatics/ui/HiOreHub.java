@@ -50,6 +50,8 @@ public final class HiOreHub {
         icon("close", "M6 6L18 18M6 18L18 6");
         icon("fold", "M4 12H20");
         icon("expand", "M5 19L19 5M6 5H19V18");
+        icon("dock", "M19 5L5 19M18 19H5V6");
+        icon("keys", "M3 5H21V19H3ZM7 10H8M11 10H12M15 10H16M8 14H16");
         icon("scope", "M3 9V4H9M15 4H21V9M21 15V20H15M9 20H3V15M8 12H16M12 8V16");
         icon("chevron", "M9 6L15 12L9 18");
         icon("tune", "M3 6H8M12 6H21M3 18H12M16 18H21M8 4H12V8H8ZM12 16H16V20H12Z");

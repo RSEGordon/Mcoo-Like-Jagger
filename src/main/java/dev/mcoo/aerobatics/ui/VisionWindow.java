@@ -3,6 +3,7 @@ package dev.mcoo.aerobatics.ui;
 import dev.hiore.components.platform.IRenderContext;
 import dev.hiore.core.geom.Rect2f;
 import dev.mcoo.aerobatics.ui.VisionDynamics.Role;
+import dev.mcoo.aerobatics.ui.AerobaticsScreen.Section;
 
 import static dev.mcoo.aerobatics.ui.PanelElements.*;
 
@@ -11,17 +12,21 @@ final class VisionWindow {
     final Panel widget;
     final Role role;
     final Layer layer;
+    final Section tool;
+    final Runnable dockAction;
     VisionDynamics motion;
     final Rect2f chip = new Rect2f();
-    boolean minimized, overButton;
+    boolean minimized, overButton, positioned;
     float offsetX, offsetY, lift, hover, fold, depthGain, exit;
     private final Rect2f projected = new Rect2f(), travelBox = new Rect2f();
     private float lightX, lightY;
     private boolean lit;
 
-    VisionWindow(Panel widget, Role role) {
+    VisionWindow(Panel widget, Role role, Section tool, Runnable dockAction) {
         this.widget = widget;
         this.role = role;
+        this.tool = tool;
+        this.dockAction = dockAction;
         layer = switch (role) {
             case TOP, BOTTOM -> Layer.DOCK;
             case RAIL -> Layer.RAIL;
@@ -31,9 +36,9 @@ final class VisionWindow {
     }
 
     Rect2f rect() { return minimized ? chip : widget.bounds(); }
-    boolean dock() { return !role.foldable(); }
-    float buttonX() { return widget.bounds().right() - 20; }
-    float buttonY() { return widget.bounds().y() + (role == Role.MAIN ? 23 : 16); }
+    boolean dock() { return role == Role.TOP || role == Role.BOTTOM || role == Role.RAIL; }
+    float buttonX() { return widget.bounds().right() - (tool == null ? 20 : 46); }
+    float buttonY() { return widget.bounds().y() + (role == Role.MAIN ? 23 : role == Role.AUX ? 16 : 19); }
 
     boolean button(float x, float y) {
         return role.foldable() && Math.abs(x-buttonX()) <= 11 && Math.abs(y-buttonY()) <= 11;
@@ -47,8 +52,10 @@ final class VisionWindow {
         if (dock()) return false;
         if (button(x,y)) return true;
         var b = rect();
-        // Reserve the vehicle toggle on the right of the title strip.
-        if (role == Role.MAIN) return y < b.y()+58 && (x < b.right()-182 || y > b.y()+36);
+        // Leave the header actions to HiOre, including their keyboard focus.
+        if (role == Role.MAIN) return y < b.y()+58 && (x < b.right()-208 || y > b.y()+36);
+        if (role == Role.TOOL) return y < b.y()+35 && x < b.right()-85;
+        if (role == Role.ABOUT) return y < b.y()+36 && x < b.right()-36;
         return y < b.y()+32;
     }
 
@@ -109,7 +116,7 @@ final class VisionWindow {
         // text and SVGs at different stages, so moving each widget separately makes
         // the labels drift against the glass. Move the finished vertices as one panel.
         projected.set(visualBounds());
-        boolean opaque = owner.backing(this);
+        boolean overlaps = owner.overlaps(this, projected);
         float alpha = motion.reveal() * (1 - VisionDynamics.ease((fold-.35f)/.65f));
         if (alpha <= 0) return;
         float z = role.depth*.6f + .4f*VisionDynamics.ease(lift);
@@ -122,8 +129,7 @@ final class VisionWindow {
             g.pushOpacity(alpha);
             try {
                 float hot = dragging ? 1 : VisionDynamics.ease(hover);
-                if (!owner.highlight.frame(b, layer, z, alpha, opaque, lightX-shiftX, lightY-shiftY, hot)) {
-                    if (opaque) plate(g, b, HudFrame.cut(layer), 0, 0xff141618);
+                if (!owner.highlight.frame(b, layer, z, alpha, overlaps, lightX-shiftX, lightY-shiftY, hot)) {
                     HudFrame.paint(g, b, layer);
                 }
                 if (role.foldable()) owner.foldButton(g, buttonX(), buttonY(), this);

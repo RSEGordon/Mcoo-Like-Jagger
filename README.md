@@ -4,22 +4,22 @@
 
 **简体中文** · [English](README.en.md)
 
-**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.2.0**
+**特技飞行与高级驾驶 · Minecraft Java 26.2 · Fabric · 3.2.1**
 
 Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄飞特技、开直升机、驾驶航天器，也可以给每辆车单独设置驾驶辅助，在赛车仪表上看挡位、转速和漂移得分。
 
-[下载 3.2.0](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.0%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
+[下载 3.2.1](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.1%2B26.2) · [安装与首次使用](#安装与首次使用) · [高级驾驶](#高级驾驶) · [车辆调校](#车辆调校) · [特技飞行](#特技飞行) · [常见问题](#常见问题) · [开发与测试](#开发与测试)
 
 ## 安装与首次使用
 
-**升级到 3.2.0**　先关闭游戏，确认 HiOre 已升级至 26.70.90 或更新版本，再用 [mcoo-like-jagger-3.2.0+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.2.0%2B26.2/mcoo-like-jagger-3.2.0%2B26.2.jar) 替换客户端 `mods` 中的旧版 Jagger。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
+**升级到 3.2.1**　先关闭游戏，确认 HiOre 已升级至 26.70.90 或更新版本，再用 [mcoo-like-jagger-3.2.1+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.2.1%2B26.2/mcoo-like-jagger-3.2.1%2B26.2.jar) 替换客户端 `mods` 中的旧版 Jagger。保留原配置、逐车档案和按键绑定。文件名带 `-sources` 的是源码包，无需安装。
 
 **第一次安装？** 先确认游戏版本为 Minecraft Java 26.2，再准备以下组件。每个模组只保留一个版本。
 
 | 位置 | 需要安装 |
 | --- | --- |
 | 客户端运行环境 | Java 25、Fabric Loader ≥ 0.19.3、Fabric API ≥ 0.159.0 |
-| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、[HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2、Jagger 3.2.0 |
+| 客户端模组 | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2、[HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2、Jagger 3.2.1 |
 | 多人服务器 | 兼容的 FlyMe、对应依赖和载具包。**Jagger 只装在客户端** |
 | 可选扩展 | 手柄用 [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 和 YACL。飞行仪表可用 FlightAssistant Continued 及其依赖 |
 
@@ -27,9 +27,11 @@ Jagger 是 Fly Me to the Mcoo（FlyMe）的客户端附属。用键鼠或手柄�
 
 在世界里按 **H** 打开 HiOre「模组中心」，选择白色标志旁的 **Mcoo Like Jagger**。也可以按 **V** 打开 FlyMe 机库，从切换模组菜单进入。改过按键时使用自己的绑定。
 
-**3.2.0 默认使用 HUD 布局。** 在左上角的白色圆形标志和 JAGGER 字标下选择载具，右上角的开关只影响当前页的驾驶模式。左下角的四格图标打开「模组中心」，**×** 关闭设置。
+**3.2.1 默认使用 HUD 布局。** 在左上角的白色圆形标志和 JAGGER 字标下选择载具，右上角的开关只影响当前页的驾驶模式。左下角的四格图标打开「模组中心」，**×** 关闭设置。
 
-- **整理窗口**　拖动标题栏移动设置或预览窗口。点 **−** 收起，再点左栏的对应图标还原。底部的「复位布局」可一次还原两个窗口。
+- **弹出设置**　点右侧设置卡上的 **↗**，切换分页后仍能调节原来的参数。点 **↙** 或双击标题栏归位。切换载具类型时，设置浮窗会自动收回。
+- **查看版本**　点左上角版本号旁的「关于模组」可查看 Jagger 和依赖版本。经典布局的入口在左栏。
+- **整理窗口**　拖动标题栏移动设置或预览窗口。点 **−** 收起，再点左栏的对应图标还原。底部的「复位布局」会收回全部设置浮窗并还原布局。
 - **调节曲线和镜头**　在摇杆或转向曲线图上按住鼠标上下拖动，查看半程输入对应的输出。打开「镜头与显示」，从载具后方预览镜头偏移和远近。
 - **切换布局**　点底部的「经典」可使用「切换模组」入口。在经典布局左侧点「切换至 HUD」即可返回。
 

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.BlendFactor;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -24,14 +25,21 @@ final class VisionHighlight {
 
     private static final class Pipeline {
         private static final Identifier SHADER = Identifier.fromNamespaceAndPath(AerobaticsClient.MOD_ID, "vision/highlight");
-        static final RenderPipeline OUTLINE = RenderPipeline.builder()
-                .withLocation(Identifier.fromNamespaceAndPath(AerobaticsClient.MOD_ID, "pipeline/vision/highlight"))
-                .withVertexShader(SHADER).withFragmentShader(SHADER)
-                .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
-                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
-                .withCull(false).build();
+        static final RenderPipeline OUTLINE = builder("highlight", BlendFunction.TRANSLUCENT).build();
+        static final RenderPipeline CUTOUT = builder("cutout",
+                new BlendFunction(BlendFactor.ZERO, BlendFactor.ONE_MINUS_SRC_ALPHA))
+                .withShaderDefine("JAGGER_CUTOUT").build();
+
+        private static RenderPipeline.Builder builder(String name, BlendFunction blend) {
+            return RenderPipeline.builder()
+                    .withLocation(Identifier.fromNamespaceAndPath(AerobaticsClient.MOD_ID, "pipeline/vision/" + name))
+                    .withVertexShader(SHADER).withFragmentShader(SHADER)
+                    .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
+                    .withColorTargetState(new ColorTargetState(blend))
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP)
+                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withCull(false);
+        }
     }
 
     private boolean ready, failed;
@@ -45,7 +53,9 @@ final class VisionHighlight {
         ready = false;
         if (failed || !drawing) return;
         try {
-            ready = RenderSystem.getDevice().precompilePipeline(Pipeline.OUTLINE).isValid();
+            var device = RenderSystem.getDevice();
+            ready = device.precompilePipeline(Pipeline.OUTLINE).isValid()
+                    && device.precompilePipeline(Pipeline.CUTOUT).isValid();
             if (!ready) throw new IllegalStateException("Invalid HUD outline pipeline");
         } catch (RuntimeException | LinkageError error) {
             failed = true;
@@ -53,32 +63,37 @@ final class VisionHighlight {
         }
     }
 
-    boolean frame(Rect2f b, Layer layer, float lift, float alpha, boolean opaque,
+    boolean frame(Rect2f b, Layer layer, float lift, float alpha, boolean overlaps,
                   float pointerX, float pointerY, float hot) {
         if (!ready) return false;
         if (opacity*alpha < .002f || b.isEmpty()) return true;
         float cut = HudFrame.cut(layer);
         int visibility = channel(opacity*alpha)<<24;
-        submit(b.x(), b.y(), b.width(), b.height(), visibility | channel(lift)<<16, SHADOW_PAD, cut);
-        // Pointer position in RG. The high bit of B requests a solid backing
-        // where windows overlap, leaving seven bits for the focus highlight.
+        if (overlaps) {
+            // Erase lower HUD pixels inside the foreground silhouette. The filtered
+            // world is in a separate target, so the panel keeps its usual opacity.
+            submit(b, visibility, 0, cut, Pipeline.CUTOUT);
+            Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.nextStratum();
+        }
+        submit(b, visibility | channel(lift)<<16, SHADOW_PAD, cut, Pipeline.OUTLINE);
         int data = visibility | channel((pointerX-b.x())/b.width())<<16
-                | channel((pointerY-b.y())/b.height())<<8 | (opaque ? 128 : 0) | Math.round(127*hot);
-        submit(b.x(), b.y(), b.width(), b.height(), data, 0, cut);
+                | channel((pointerY-b.y())/b.height())<<8 | channel(hot);
+        submit(b, data, 0, cut, Pipeline.OUTLINE);
         return true;
     }
 
-    private void submit(float x, float y, float w, float h, int data, float padding, float cut) {
+    private void submit(Rect2f b, int data, float padding, float cut, RenderPipeline pipeline) {
         var state = Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState;
-        state.addGuiElement(new Highlight(originX+(x-padding)*scale, originY+(y-padding)*scale,
-                (w+2*padding)*scale, (h+2*padding)*scale, Math.round(w*8), Math.round(h*8), data, padding, cut));
+        state.addGuiElement(new Highlight(originX+(b.x()-padding)*scale, originY+(b.y()-padding)*scale,
+                (b.width()+2*padding)*scale, (b.height()+2*padding)*scale,
+                Math.round(b.width()*8), Math.round(b.height()*8), data, padding, cut, pipeline));
     }
 
     private static int channel(float value) { return Math.round(Math.clamp(value,0f,1f)*255); }
 
-    private record Highlight(float x, float y, float w, float h, int halfW, int halfH, int data, float padding, float cut)
+    private record Highlight(float x, float y, float w, float h, int halfW, int halfH, int data, float padding,
+                             float cut, RenderPipeline pipeline)
             implements GuiElementRenderState {
-        @Override public RenderPipeline pipeline() { return Pipeline.OUTLINE; }
         @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
         @Override public ScreenRectangle scissorArea() { return null; }
         @Override public ScreenRectangle bounds() {

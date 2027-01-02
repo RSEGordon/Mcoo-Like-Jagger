@@ -8,9 +8,11 @@ final class VisionDynamics {
         RAIL(.7f, 35, .035f, -1, 0),
         MAIN(.7f, 27, .065f, 1, 0),
         BOTTOM(1, 31, .105f, 0, 1),
-        AUX(.2f, 19, 0, 0, 0);
+        AUX(.2f, 19, 0, 0, 0),
+        TOOL(.58f, 28, 0, 0, 0),
+        ABOUT(.52f, 26, 0, 0, 0);
 
-        boolean foldable() { return this == MAIN || this == AUX; }
+        boolean foldable() { return this == MAIN || this == AUX || this == TOOL; }
 
         final float depth, frequency, delay, entryX, entryY;
         Role(float depth, float frequency, float delay, float entryX, float entryY) {
@@ -70,6 +72,7 @@ final class VisionDynamics {
             case RAIL -> .17f;
             case MAIN -> .19f;
             case AUX -> .24f;
+            case TOOL, ABOUT -> .10f;
         };
         return 1 - amplitude*(1 - VisionSpring.response((age-role.delay)/.42f, .05f));
     }

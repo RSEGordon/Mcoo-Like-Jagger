@@ -4,22 +4,22 @@
 
 [简体中文](README.md) · **English**
 
-**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.2.0**
+**Aerobatics and advanced driving · Minecraft Java 26.2 · Fabric · 3.2.1**
 
 Jagger is a client-side add-on for Fly Me to the Mcoo (FlyMe). Fly loops, hover a helicopter, or pilot a starship with a keyboard and mouse or a controller. On the ground, set up driver assists for each car and track your gears, RPM, and drift score on the race HUD.
 
-[Download 3.2.0](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.0%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
+[Download 3.2.1](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/tag/v3.2.1%2B26.2) · [Getting started](#getting-started) · [Advanced driving](#advanced-driving) · [Vehicle tuning](#vehicle-tuning) · [Aerobatics](#aerobatics) · [FAQ](#faq) · [Development and testing](#development-and-testing)
 
 ## Getting started
 
-**Upgrading to 3.2.0?** Close Minecraft, check that HiOre is version 26.70.90 or later and replace the old Jagger file in the client’s `mods` folder with [mcoo-like-jagger-3.2.0+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.2.0%2B26.2/mcoo-like-jagger-3.2.0%2B26.2.jar). Settings, vehicle profiles and key bindings carry over. Skip the `-sources` archive.
+**Upgrading to 3.2.1?** Close Minecraft, check that HiOre is version 26.70.90 or later and replace the old Jagger file in the client’s `mods` folder with [mcoo-like-jagger-3.2.1+26.2.jar](https://github.com/RSEGordon/Mcoo-Like-Jagger/releases/download/v3.2.1%2B26.2/mcoo-like-jagger-3.2.1%2B26.2.jar). Settings, vehicle profiles and key bindings carry over. Skip the `-sources` archive.
 
 **First time?** Use Minecraft Java 26.2 and install one copy of each mod in the appropriate `mods` folder.
 
 | Where | What to install |
 | --- | --- |
 | Client runtime | Java 25, Fabric Loader ≥ 0.19.3, Fabric API ≥ 0.159.0 |
-| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, [HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2, Jagger 3.2.0 |
+| Client mods | [FlyMe](https://github.com/McooServers/FlyMetotheMcoo/releases) ≥ 26.63.125+26.2, [HiOre 2.0](https://github.com/McooServers/HiOre/releases/tag/v26.70.98%2B26.2) ≥ 26.70.90+26.2, Jagger 3.2.1 |
 | Multiplayer server | A compatible FlyMe build, its dependencies, and vehicle packs. **Install Jagger on the client only.** |
 | Optional extras | For controllers, install [Controlify](https://github.com/isXander/Controlify) 4.1.0+mc26.2 and YACL. For flight instruments, install FlightAssistant Continued and its dependencies. |
 
@@ -27,9 +27,11 @@ Jagger is a client-side add-on for Fly Me to the Mcoo (FlyMe). Fly loops, hover 
 
 Press **H** in a world to open the HiOre mod hub and choose **Mcoo Like Jagger** next to the white logo. You can also open the FlyMe hangar with **V** and use its mod switcher. Use your own keys if you changed the defaults.
 
-**Jagger 3.2.0 opens settings in the HUD layout by default.** Choose a vehicle below the circular white logo and JAGGER wordmark at the top left. The top-right switch affects that vehicle type only. At the bottom left, the grid icon opens the **Mod hub** and **×** closes settings.
+**Jagger 3.2.1 opens settings in the HUD layout by default.** Choose a vehicle below the circular white logo and JAGGER wordmark at the top left. The top-right switch affects that vehicle type only. At the bottom left, the grid icon opens the **Mod hub** and **×** closes settings.
 
-- **Arrange windows.** Drag the title bar of the settings or preview window to move it. Click **−** to minimize the window, then click its sidebar icon to restore it. **Reset layout** restores both windows.
+- **Pop out settings.** Click **↗** on the right panel to keep its controls available while you work on another tab. Click **↙** or double-click the title bar to dock it. Changing vehicle types docks all floating settings panels.
+- **Check versions.** Click **About** next to the version under the logo to see the installed versions of Jagger and its dependencies. In the classic layout, use **About** in the sidebar.
+- **Arrange windows.** Drag the title bar of the settings or preview window to move it. Click **−** to minimize the window, then click its sidebar icon to restore it. **Reset layout** docks all floating settings panels and restores the default layout.
 - **Adjust response and framing.** Drag up or down on the stick or steering curve to change the output at half travel. Open **Camera & HUD** (**Camera** on the ground vehicle tab) to preview offsets and distance from behind the vehicle.
 - **Change layouts.** Select **Classic** at the bottom to access **Switch mod**. Choose **Use HUD** in the classic sidebar to switch back.
 

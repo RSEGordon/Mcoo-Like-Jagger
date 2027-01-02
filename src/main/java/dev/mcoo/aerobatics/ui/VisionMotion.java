@@ -7,6 +7,7 @@ import dev.hiore.components.platform.IInputEvent;
 import dev.hiore.core.geom.Rect2f;
 import dev.hiore.layout.LayoutStyle;
 import dev.hiore.theme.ColorRole;
+import dev.mcoo.aerobatics.ui.AerobaticsScreen.Section;
 import dev.mcoo.aerobatics.ui.VisionDynamics.Role;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
@@ -94,8 +95,12 @@ final class VisionMotion extends OreWidget {
     }
 
     void place(Panel widget, int x, int y, Role role) {
+        place(widget, x, y, role, null, null);
+    }
+
+    void place(Panel widget, int x, int y, Role role, Section tool, Runnable dockAction) {
         widget.style().position(LayoutStyle.Position.ABSOLUTE).left(x).top(y);
-        var p = new VisionWindow(widget, role);
+        var p = new VisionWindow(widget, role, tool, dockAction);
         if (context.theme().reducedMotion()) p.motion.still();
         planes.add(p);
         addChild(widget);
@@ -107,21 +112,39 @@ final class VisionMotion extends OreWidget {
         dx = old.dx;
         dy = old.dy;
         for (var previous : old.planes) {
-            var p = window(previous.role);
+            var p = find(previous.role, previous.tool);
+            if (p == null) continue;
             p.motion = previous.motion;
             p.offsetX = previous.offsetX;
             p.offsetY = previous.offsetY;
+            // The suggested tool position can change between tabs. A drag
+            // pins the window in screen space until it is docked again.
+            if (previous.positioned) {
+                p.positioned = true;
+                p.offsetX += previous.widget.style().insetLeft() - p.widget.style().insetLeft();
+                p.offsetY += previous.widget.style().insetTop() - p.widget.style().insetTop();
+            }
             if (previous.minimized) {
                 p.fold = 1;
                 minimize(p, true);
             }
-            if (old.raised == previous) raise(p);
+            if (!p.dock() && !p.minimized) raise(p);
         }
+    }
+
+    void bringToFront(Role role, Section tool) {
+        var p = find(role, tool);
+        if (p == null) return;
+        if (p.minimized) minimize(p, false);
+        raise(p);
     }
 
     void reset() {
         for (var p : List.copyOf(shelf)) minimize(p, false);
-        for (var p : planes) p.offsetX = p.offsetY = 0;
+        for (var p : planes) {
+            p.offsetX = p.offsetY = 0;
+            p.positioned = false;
+        }
         project(true);
     }
 
@@ -183,6 +206,7 @@ final class VisionMotion extends OreWidget {
         float mx = x-pointerX, my = y-pointerY;
         moved |= mx*mx+my*my > 2.25f;
         if (moved && !folding) {
+            if (captured.role == Role.TOOL) captured.positioned = true;
             captured.offsetX = startX + mx;
             captured.offsetY = startY + my;
             project(false);
@@ -200,6 +224,10 @@ final class VisionMotion extends OreWidget {
         } else if (!moved) {
             long now = System.nanoTime();
             if (lastTap == p && now-lastTapTime < 350_000_000L) {
+                if (p.dockAction != null) {
+                    p.dockAction.run();
+                    return true;
+                }
                 p.offsetX = p.offsetY = 0;
                 project(false);
                 lastTap = null;
@@ -228,12 +256,18 @@ final class VisionMotion extends OreWidget {
         markDirty();
     }
 
-    // Two reserved slots just above the launcher links in the always-visible rail.
+    // Use the compass area only. A full set of section windows fits in two rows.
     private void positionShelf() {
         if (shelf.isEmpty()) return;
         var rail = window(Role.RAIL).rect();
-        for (var p : shelf) {
-            p.chip.set(rail.x() + (p.role == Role.MAIN ? 84 : 12), rail.y()+300,64,36);
+        int columns = Math.min(3, shelf.size());
+        int w = columns == 3 ? 40 : 64;
+        int h = shelf.size() > 3 ? 26 : 36;
+        for (int i = 0; i < shelf.size(); i++) {
+            int count = Math.min(columns, shelf.size() - i/columns*columns);
+            int x = (VisionLayout.RAIL - count*(w+6)+6)/2 + (i%columns)*(w+6);
+            int y = h == 26 ? 289 + i/columns*30 : 300;
+            shelf.get(i).chip.set(rail.x()+x,rail.y()+y,w,h);
         }
     }
 
@@ -280,12 +314,11 @@ final class VisionMotion extends OreWidget {
         // Paint both passes per window in renderForeground, in the same order used for picking.
     }
 
-    // A live world can show through the glass. Text from lower windows must not.
-    boolean backing(VisionWindow window) {
-        var b = window.visualBounds();
+    // The bounds test only culls empty masks. Include a moving panel until its fold ends.
+    boolean overlaps(VisionWindow window, Rect2f b) {
         for (var other : planes) {
             if (other == window) break;
-            if (other.minimized) continue;
+            if (other.fold == 1) continue;
             var a = other.visualBounds();
             if (a.right() > b.x() && a.x() < b.right() && a.bottom() > b.y() && a.y() < b.bottom()) return true;
         }
@@ -312,9 +345,16 @@ final class VisionMotion extends OreWidget {
                 state.nextStratum();
                 var b = p.chip;
                 PanelElements.plate(g, b, 5, p == hovered ? 0xadffffff : 0x60ffffff, 0xe5191c1e);
-                icon(g, HiOreHub.key(p.role == Role.MAIN ? "tune" : "scope"),
-                        b.x()+12, b.y()+10, 16, ColorRole.ACCENT_HIGHLIGHT);
-                icon(g, HiOreHub.key("expand"), b.x()+39, b.y()+12, 12, ColorRole.TEXT_PRIMARY);
+                String symbol = p.tool == null ? (p.role == Role.MAIN ? "tune" : "scope") : switch (p.tool) {
+                    case BINDINGS -> "keys";
+                    case CAMERA -> "scope";
+                    case AIDS -> "wheel";
+                    case CONTROL -> "tune";
+                };
+                float mid = b.y()+b.height()/2;
+                icon(g, HiOreHub.key(symbol), b.x()+b.width()*.3f-8, mid-8, 16, ColorRole.ACCENT_HIGHLIGHT);
+                icon(g, HiOreHub.key(p.tool == null ? "expand" : "dock"),
+                        b.x()+b.width()*.72f-6, mid-6, 12, ColorRole.TEXT_PRIMARY);
             }
         } finally {
             if (exit > 0) g.popOpacity();
@@ -365,8 +405,14 @@ final class VisionMotion extends OreWidget {
     // texels independently from the SDF can otherwise shift icons by a screen pixel.
     private float align(float offset) { return Math.round(offset*pixelsPerUnit)/pixelsPerUnit; }
 
+    private VisionWindow find(Role role, Section tool) {
+        for (var p : planes) if (p.role == role && (tool == null || p.tool == tool)) return p;
+        return null;
+    }
+
     private VisionWindow window(Role role) {
-        for (var p : planes) if (p.role == role) return p;
+        var p = find(role, null);
+        if (p != null) return p;
         throw new IllegalArgumentException(role.name());
     }
 

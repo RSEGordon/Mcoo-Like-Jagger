@@ -21,6 +21,7 @@ final class NavItem extends OreInteractive {
     private final String id;
     private final IconKey icon;
     private final LiteralText title;
+    private final TypeRole font;
     private final boolean selected;
     private final Runnable action;
     private final float textY, textWidth;
@@ -35,7 +36,8 @@ final class NavItem extends OreInteractive {
         this.title = new LiteralText(title);
         this.selected = selected;
         this.action = action;
-        var metrics = context.textMeasurer().measure(this.title, TypeRole.BODY, 0);
+        font = id.equals("about") ? TypeRole.LABEL : TypeRole.BODY;
+        var metrics = context.textMeasurer().measure(this.title, font, 0);
         textY = textCenterY(0, height, metrics);
         textWidth = metrics.width();
         panel.put(this, x, y, width == 0 ? Math.round(textWidth) + 16 : width, height);
@@ -62,6 +64,8 @@ final class NavItem extends OreInteractive {
             }
         }, 0, 3, links.width, 20);
     }
+
+    boolean highlighted() { return hot() || focusVisible(); }
 
     private boolean hot() {
         return state() == ControlState.HOVER || state() == ControlState.PRESSED;
@@ -124,12 +128,12 @@ final class NavItem extends OreInteractive {
         if (title.text().isEmpty()) return;
         if (Panel.vision(context)) {
             float left = icon == null ? (bounds().width() - textWidth) * .5f : RAIL_TEXT;
-            textClipped(ctx, title, bounds().x() + left, bounds().y() + textY, TypeRole.BODY,
+            textClipped(ctx, title, bounds().x() + left, bounds().y() + textY, font,
                     selected || hot() || focusVisible() ? TEXT_PRIMARY : TEXT_MUTED, bounds());
             return;
         }
         textClipped(ctx, title, bounds().x() + (icon == null ? 8 : 34), bounds().y() + textY,
-                TypeRole.BODY, selected ? (icon == null ? TEXT_PRIMARY : ACCENT_HIGHLIGHT)
+                font, selected ? (icon == null ? TEXT_PRIMARY : ACCENT_HIGHLIGHT)
                         : state() == ControlState.DEFAULT ? TEXT_SECONDARY : TEXT_PRIMARY, bounds());
     }
 }

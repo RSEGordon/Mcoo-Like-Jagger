@@ -37,6 +37,7 @@ import dev.mcoo.aerobatics.config.Settings;
 import dev.mcoo.aerobatics.config.WorkshopDraft;
 import dev.mcoo.aerobatics.ui.generated.ControlPanelAotScene;
 import dev.mcoo.aerobatics.ui.VisionDynamics.Role;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -81,6 +82,8 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
     private final Settings settings;
     private Page page;
     private Section section = Section.CONTROL;
+    private final EnumSet<Section> floating = EnumSet.noneOf(Section.class);
+    private boolean aboutOpen;
     private String carId;
     private BindingEditor editor;
     private HiOreHost host;
@@ -239,14 +242,14 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
         Panel navigation = new Panel(context, 136, garage == null ? 232 : 204);
         Panel links = new Panel(context, 136, 76);
         Panel header = new Panel(context, 576, 44);
-        Panel tabs = new Panel(context, 576, 28);
-        Panel body = new Panel(context, 576, 298);
+        Panel tabs = new Panel(context, 576, aboutOpen ? 16 : 28);
+        Panel body = new Panel(context, 576, aboutOpen ? 310 : 298);
         Panel footer = new Panel(context, 576, 26);
         brand.put(new OreIcon(context, HiOreHub.LOGO, 38), 4, 9, 38, 38);
         brand.label("Mcoo Like Jagger", TypeRole.BODY, 49, 15, 87);
         brand.label("v" + VERSION, TypeRole.LABEL, 49, 32, 87);
         brand.rule(4, 59, 128);
-        new NavItem(header, "close", "close", "", false, this::onClose, 548, 6, 28, 28);
+        new NavItem(header, "close", "close", "", false, this::exitSettings, 548, 6, 28, 28);
         if (garage != null) {
             new GaragePage(this, garage).build(navigation, links, header, tabs, body, footer);
         } else {
@@ -254,8 +257,14 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
             footer.rule(0, 0, 576);
             saved = footer.label("", TypeRole.LABEL, 432, 6, 144, 1, TextAlign.END);
             refreshSaved();
-            navigation.button(tr("hud_style"), 4, 205, 128, () -> switchTheme = true);
-            populate(body, footer.note("", 0, 6, 421, 2));
+            navigation.button(tr("hud_style"), 4, 205, 65, () -> switchTheme = true);
+            new NavItem(navigation, "about", null, tr("about"), aboutOpen, this::toggleAbout, 71, 205, 62, 22);
+            if (aboutOpen) {
+                var card = body.put(new Panel(context, 334, 310), 121, 0, 334, 310);
+                AboutPage.build(card, VERSION);
+            } else {
+                refreshStatus = populate(body, footer.note("", 0, 6, 421, 2), section);
+            }
         }
         var model = new ControlPanelAotScene()
                 .slot("brand", ctx -> brand).slot("navigation", ctx -> navigation)
@@ -271,18 +280,48 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
         return form;
     }
 
-    private void populate(Panel body, OreLabel hint) {
-        switch (section) {
+    private Runnable populate(Panel body, OreLabel hint, Section target) {
+        switch (target) {
             case CONTROL, AIDS -> {
                 if (page == Page.GROUND) {
-                    refreshStatus = new GroundPage(this, settings).build(body, hint, section, carId);
-                } else {
-                    refreshStatus = new FlightPage(this, settings).build(body, hint, page);
+                    return new GroundPage(this, settings).build(body, hint, target, carId);
                 }
+                return new FlightPage(this, settings).build(body, hint, page);
             }
             case BINDINGS -> editor.build(body, hint);
             case CAMERA -> new CameraPage(this, settings).build(body, hint, page);
         }
+        return () -> {};
+    }
+
+    private void toggleAbout() {
+        if (editor.capturing() >= 0) return;
+        aboutOpen = !aboutOpen;
+        rebuild();
+        if (aboutOpen && stage != null) stage.bringToFront(Role.ABOUT, null);
+    }
+
+    private void popOut() {
+        if (editor.capturing() >= 0) return;
+        floating.add(section);
+        rebuild();
+        stage.bringToFront(Role.TOOL, section);
+    }
+
+    private void returnTool(Section tool, boolean select) {
+        if (editor.capturing() >= 0) return;
+        floating.remove(tool);
+        if (select) section = tool;
+        rebuild();
+        if (select) stage.bringToFront(Role.MAIN, null);
+    }
+
+    private void resetHud() {
+        if (!floating.isEmpty()) {
+            floating.clear();
+            rebuild();
+        }
+        stage.reset();
     }
 
     private VisionMotion buildHud(ComponentContext context) {
@@ -296,9 +335,8 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
                 g.submitSvg(IconRegistry.getSvg(HiOreHub.WORDMARK), bounds(), Panel.ICE);
             }
         }, 54, 22, 90, 12);
-        rail.label("v" + VERSION, TypeRole.LABEL, 17, 48, 95);
-        rail.label("HUD", TypeRole.LABEL, 113, 48, 30, 1, TextAlign.END)
-                .setColorOverride(ColorRole.ACCENT_HIGHLIGHT);
+        rail.label("v" + VERSION, TypeRole.LABEL, 17, 48, 79);
+        new NavItem(rail, "about", null, tr("about"), aboutOpen, this::toggleAbout, 96, 43, 54, 20);
         rail.put(new HeadingTape(context, next), 16, 294, 128, 46);
         rail.rule(16, 68, 128);
         var main = new Panel(context, VisionLayout.MAIN, VisionLayout.SIDE_H);
@@ -307,12 +345,11 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
         buildNavigation(navigation, links, header, top);
         var bottom = new Panel(context, top.width, top.height);
         bottom.button(tr("classic_style"), 10, 10, 58, () -> switchTheme = true);
-        bottom.button(tr("reset_layout"), 74, 10, 84, next::reset);
+        bottom.button(tr("reset_layout"), 74, 10, 84, this::resetHud);
         saved = bottom.label("", TypeRole.LABEL, 164, 15, bottom.width-236, 1, TextAlign.CENTER);
         refreshSaved();
-        bottom.button(tr("done"), bottom.width-66, 10, 56, this::onClose)
+        bottom.button(tr("done"), bottom.width-66, 10, 56, this::exitSettings)
                 .setVariant(dev.hiore.theme.ButtonVariant.PRIMARY);
-        var body = new Panel(context, 576, 298);
         var aux = new Panel(context, section == Section.CAMERA ? hud.barWidth() : VisionLayout.AUX,
                 VisionLayout.AUX_H);
         aux.put(new OreIcon(context, HiOreHub.key("scope"), 14), 16, 9, 14, 14);
@@ -326,20 +363,39 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
             case BINDINGS -> "input_guide";
             case CAMERA -> "camera";
         }), TypeRole.BODY, 38, 10, aux.width - 80);
-        main.rule(22, 380, 314);
-        var hint = main.note("", 22, 395, 314, 3);
-        populate(body, hint);
-        // The two classic columns become independent panels without rebuilding any control.
-        for (var child : List.copyOf(body.children())) {
-            var card = (Panel)child;
-            boolean primary = card.style().insetLeft() == 0;
-            int y = Math.round(card.style().insetTop()) + (primary ? 66 : 32);
-            body.removeChild(card);
-            var target = primary ? main : aux;
-            target.put(card, (target.width-card.width)/2, y, card.width, card.height);
-        }
         next.place(aux, hud.centerX()-aux.width/2, (hud.height()-aux.height)/2, Role.AUX);
-        next.place(main, hud.mainX(), hud.sideY(), Role.MAIN);
+        // Each section owns exactly one live set of inputs, even while its tab is selected.
+        if (!floating.contains(section)) {
+            main.rule(22, 380, 314);
+            bindSection(context, section, main, aux, false);
+            next.place(main, hud.mainX(), hud.sideY(), Role.MAIN);
+        }
+        // Keep the current tool beside its graph. Other tools share the middle
+        // column so that the new page's settings remain accessible on the right.
+        int stacked = floating.size() - (floating.contains(section) ? 1 : 0);
+        int cascade = 0;
+        for (var tool : floating) {
+            var panel = new Panel(context, VisionLayout.MAIN, 352);
+            var back = new NavItem(panel, "dock-" + tool.key, "dock", "", false,
+                    () -> returnTool(tool, true), panel.width-84, 7, 24, 24);
+            var close = new NavItem(panel, "close-" + tool.key, "close", "", false,
+                    () -> returnTool(tool, false), panel.width-32, 7, 24, 24);
+            String title = tr(page.key + "_title") + "  /  " + tabTitle(tool);
+            var caption = panel.label(title, TypeRole.BODY, 18, 13, panel.width-106);
+            bindSection(context, tool, panel, tool == section ? aux : null, true);
+            addRefresh(() -> updateText(caption, back.highlighted() ? tr("dock") : close.highlighted() ? tr("close") : title));
+            int x = tool == section ? hud.centerX() + (aux.width+1)/2 + 16
+                    : hud.centerX() - panel.width/2 + (2*cascade++ - stacked + 1)*14;
+            next.place(panel, x, (hud.height()-panel.height)/2,
+                    Role.TOOL, tool, () -> returnTool(tool,true));
+        }
+        if (aboutOpen) {
+            var about = new Panel(context, 366, 354);
+            about.label(tr("about"), TypeRole.BODY, 20, 13, 255);
+            new NavItem(about, "about-close", "close", "", false, this::toggleAbout, 332, 7, 24, 24);
+            AboutPage.build(about.put(new Panel(context,334,310),16,32,334,310), VERSION);
+            next.place(about, hud.centerX()-about.width/2, (hud.height()-about.height)/2, Role.ABOUT);
+        }
         next.place(rail, hud.edge(), hud.sideY(), Role.RAIL);
         next.place(top, hud.centerX()-top.width/2, hud.sideY(), Role.TOP);
         next.place(bottom, hud.centerX()-bottom.width/2, hud.sideY()+main.height-bottom.height, Role.BOTTOM);
@@ -348,14 +404,47 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
         return next;
     }
 
+    private void addRefresh(Runnable next) {
+        var previous = refreshStatus;
+        refreshStatus = () -> { previous.run(); next.run(); };
+    }
+
+    private void bindSection(ComponentContext context, Section target, Panel primary, Panel aux, boolean detached) {
+        var body = new Panel(context, 576, 298);
+        var hint = primary.note("", 22, detached ? 335 : 395, 314, detached ? 1 : 3);
+        addRefresh(populate(body, hint, target));
+        for (var child : List.copyOf(body.children())) {
+            var card = (Panel)child;
+            boolean left = card.style().insetLeft() == 0;
+            var owner = left ? primary : aux;
+            if (owner == null) continue;
+            int top = left ? (detached ? 35 : 66) : 32;
+            int y = Math.round(card.style().insetTop()) + top;
+            body.removeChild(card);
+            owner.put(card, (owner.width-card.width)/2, y, card.width, card.height);
+        }
+    }
+
+    private String tabTitle(Section target) {
+        String label = target == Section.CONTROL && page == Page.GROUND ? "quick" : target.key;
+        return tr(hud != null && page == Page.GROUND ? "short_" + label : label);
+    }
+
     int previewWidth() { return hud == null ? 248 : hud.barWidth()-24; }
 
     private void buildNavigation(Panel navigation, Panel links, Panel header, Panel tabs) {
         navigation.label(tr("vehicles"), TypeRole.LABEL, 10, 5, 120);
         for (Page target : Page.values()) {
             new NavItem(navigation, target.key, target.key, tr(target.key + "_tab"), target == page, () -> {
-                if (target == page || editor.capturing() >= 0) return;
+                if (editor.capturing() >= 0) return;
+                if (target == page) {
+                    if (aboutOpen) toggleAbout();
+                    return;
+                }
                 if (pendingSave > 0) changed();
+                // The field bindings and per-car draft belong to this vehicle.
+                floating.clear();
+                aboutOpen = false;
                 page = target;
                 section = Section.CONTROL;
                 rebuild();
@@ -367,11 +456,21 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
         };
         if (hud == null) {
             NavItem.shortcuts(links, "switch", () -> host.openModSwitcher(ID), "hub", openHub);
+            if (aboutOpen) {
+                header.label(tr("about"), TypeRole.TITLE, 0, 10, 400);
+                new NavItem(header, "about-close", null, tr("back"), false, this::toggleAbout, 464, 6, 78, 28);
+                return;
+            }
         } else {
-            NavItem.shortcuts(links, "hub", openHub, "close", this::onClose);
+            NavItem.shortcuts(links, "hub", openHub, "close", this::exitSettings);
         }
-        header.label(tr(page.key + "_title"), TypeRole.TITLE, 0, 1, hud == null ? 350 : 152);
-        header.label(tr(page.key + "_intro"), TypeRole.LABEL, 0, 30, hud == null ? 362 : 316);
+        header.label(tr(page.key + "_title"), TypeRole.TITLE, 0, 1, hud == null ? 350 : 126);
+        String intro = tr(page.key + "_intro");
+        var description = header.label(intro, TypeRole.LABEL, 0, 30, hud == null ? 362 : 316);
+        if (hud != null && !floating.contains(section)) {
+            var pop = new NavItem(header, "popout", "expand", "", false, this::popOut, 280, 0, 24, 23);
+            addRefresh(() -> updateText(description, pop.highlighted() ? tr("popout") : intro));
+        }
         boolean enabled = switch (page) {
             case FLIGHT -> settings.enabled;
             case GROUND -> settings.groundEnabled;
@@ -379,7 +478,7 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
             case HELI -> settings.heliEnabled;
         };
         // The visible page owns its toggle even when another vehicle is being piloted.
-        var mode = header.toggle(tr(page.key + "_mode"), hud == null ? 393 : 157, hud == null ? 10 : 1, 142, enabled, on -> {
+        var mode = header.toggle(tr(page.key + "_mode"), hud == null ? 393 : 129, hud == null ? 10 : 1, 142, enabled, on -> {
             switch (page) {
                 case FLIGHT -> settings.enabled = on;
                 case GROUND -> settings.groundEnabled = on;
@@ -387,7 +486,7 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
                 case HELI -> settings.heliEnabled = on;
             }
             changed();
-            if (page == Page.GROUND && section == Section.CONTROL) rebuild();
+            if (page == Page.GROUND && (section == Section.CONTROL || floating.contains(Section.CONTROL))) rebuild();
         }, TextAlign.END);
         mode.setEnabled(page != Page.GROUND || AerobaticsClient.groundAvailable());
         if (hud == null) tabs.rule(0, 27, 576);
@@ -396,12 +495,14 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
         int x = hud == null ? 0 : (tabs.width - cell*count)/2;
         for (Section target : Section.values()) {
             if (target == Section.AIDS && page != Page.GROUND) continue;
-            String label = target == Section.CONTROL && page == Page.GROUND ? "quick" : target.key;
-            if (hud != null && page == Page.GROUND) label = "short_" + label;
-            var tab = new NavItem(tabs, target.key, null, tr(label), target == section, () -> {
-                if (target == section || editor.capturing() >= 0) return;
-                section = target;
-                rebuild();
+            var tab = new NavItem(tabs, target.key, null, tabTitle(target), target == section, () -> {
+                if (editor.capturing() >= 0) return;
+                if (target != section || aboutOpen) {
+                    aboutOpen = false;
+                    section = target;
+                    rebuild();
+                }
+                if (floating.contains(target)) stage.bringToFront(Role.TOOL, target);
             }, x, hud == null ? 0 : 7, hud == null ? 0 : cell-2, 28);
             x += hud == null ? Math.round(tab.style().width()) + 13 : cell;
         }
@@ -462,6 +563,14 @@ public final class AerobaticsScreen extends Screen implements VisionSurface.Host
     }
 
     @Override public void onClose() {
+        if (aboutOpen) {
+            toggleAbout();
+            return;
+        }
+        exitSettings();
+    }
+
+    private void exitSettings() {
         if (garage != null && HiOreScreenRegistry.open("flymetothemcoo:garage")) return;
         if (stage == null || !stage.beginExit()) Minecraft.getInstance().gui.setScreen(parent);
     }
